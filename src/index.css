@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-feature-settings: "kern" 1, "liga" 1;
+  }
+
+  h1, h2, .font-display {
+    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+/* Custom subtle scrollbars for editorial workspace */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+/* Off-screen print/PDF staging container: kept rendered so PDF export captures exact layout & fonts */
+@media screen {
+  .print-only-container {
+    position: fixed;
+    left: -99999px;
+    top: 0;
+    pointer-events: none;
+    z-index: -1;
+    opacity: 1;
+  }
+}
+
+/* B&W Print-Safe Preview & Grayscale Print Rules (WCAG >= 4.5:1) */
+.bw-print-safe {
+  background-color: #ffffff !important;
+  background-image: none !important;
+}
+
+.bw-print-safe img,
+.bw-print-safe svg {
+  filter: grayscale(100%) contrast(1.1);
+}
+
+/* Print Stylesheet for Direct PDF Export */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  p, li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr, figure {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: auto !important;
+  }
+
+  .print-only-container.bw-print-safe,
+  .print-only-container.bw-print-safe .print-book-page {
+    background-color: #ffffff !important;
+    background-image: none !important;
+    filter: grayscale(100%);
+  }
+
+  .print-only-container.bw-print-safe img,
+  .print-only-container.bw-print-safe svg {
+    filter: grayscale(100%) contrast(1.12) !important;
+  }
+
+  .print-book-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    transform: none !important;
+  }
+
+  .print-book-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+}
