@@ -20,11 +20,17 @@ import {
   Part6HeaderBlock,
   Part6PassageBlock,
   Part6QuestionsBlock,
+  Part7ClusterBlock,
+  Part7EndBlock,
+  Part7HeaderBlock,
+  Part7PassageBlock,
+  Part7QuestionsBlock,
   SummaryBlock,
   TableBlock,
   TableLayoutOverride,
 } from '../types/typesetting';
 import { stripFormattingMarkers } from './inlineFormatting';
+import { computeSmartTableSizing } from './tableSizing';
 
 const PT_TO_MM = 0.352778;
 
@@ -345,6 +351,113 @@ function estimateBlockBaseHeight(
       };
       return Math.max(calcColH(leftItems), calcColH(rightItems)) + 6;
     }
+    case 'part7-header': {
+      const dirLines = wrapTextToLines(block.directions, contentWidthMm, config.fontSizePt * 0.91).length;
+      return 12 + dirLines * (config.fontSizePt * 0.91 * 1.5 * PT_TO_MM) + 5;
+    }
+    case 'part7-cluster': {
+      const lead = `Questions ${block.questionRange} refer to the following ${block.textType}.`;
+      const lines = wrapTextToLines(lead, contentWidthMm, config.fontSizePt * 0.94).length;
+      return lines * (config.fontSizePt * 0.94 * 1.45 * PT_TO_MM) + 5;
+    }
+    case 'part7-passage': {
+      const innerW = Math.max(40, contentWidthMm - 12);
+      const bodyFontPt = Math.max(8.5, config.fontSizePt * 0.92);
+      const lineMm = bodyFontPt * Math.max(1.42, config.lineHeight * 0.95) * PT_TO_MM;
+      let h = 9; // outer padding + margins
+      if (block.showLeadIn && block.questionRange) h += 6.5;
+      if (block.webUrl) h += 8;
+      if (block.menuItems && block.menuItems.length > 0) h += 6.5;
+      if (block.badgeLabel) h += 5.5;
+      if (block.docTitle) {
+        h += wrapTextToLines(block.docTitle, innerW, bodyFontPt * 1.25).length * (bodyFontPt * 1.4 * PT_TO_MM) + 2.5;
+      }
+      if (block.docSubtitle) h += lineMm + 1.5;
+      if (block.authorByline) h += lineMm + 1.2;
+      if (block.starRating) h += 5;
+      if (block.emailHeaders.length > 0) {
+        h += block.emailHeaders.length * (bodyFontPt * 1.42 * PT_TO_MM) + 5.5;
+      }
+      if (block.messages && block.messages.length > 0) {
+        h += 14; // phone/chat chrome top+bottom
+        const msgW = Math.max(36, innerW * 0.72);
+        for (const msg of block.messages) {
+          const lines = wrapTextToLines(msg.text, msgW, bodyFontPt * 0.94).length;
+          h += 4.5 + Math.max(1, lines) * (bodyFontPt * 0.94 * 1.42 * PT_TO_MM) + 3.5;
+        }
+      }
+      let bodyH = 0;
+      const bodyW = block.twoColumn ? Math.max(30, (innerW - 7) / 2) : innerW;
+      for (const node of block.bodyNodes) {
+        if (node.kind === 'paragraph') {
+          const lines = wrapTextToLines(node.text, bodyW, bodyFontPt).length;
+          bodyH += Math.max(1, lines) * lineMm + 2;
+        } else if (node.kind === 'list') {
+          for (const it of node.items) {
+            const lines = wrapTextToLines(it, bodyW - 6, bodyFontPt).length;
+            bodyH += Math.max(1, lines) * lineMm + 0.8;
+          }
+          bodyH += 2;
+        } else if (node.kind === 'table') {
+          const rowCount = node.table.rows.length + (node.table.hasHeaderRow ? 1 : 0);
+          bodyH += rowCount * (bodyFontPt * 1.75 * PT_TO_MM) + 5;
+        } else if (node.kind === 'dual-header' || node.kind === 'dual-box') {
+          const maxL = Math.max(node.leftLines.length, node.rightLines.length, 1);
+          bodyH += maxL * lineMm + 6;
+        } else if (node.kind === 'signature') {
+          bodyH += 9;
+        } else if (node.kind === 'divider') {
+          bodyH += 3.5;
+        } else if (node.kind === 'footnote') {
+          const lines = wrapTextToLines(node.text, bodyW, bodyFontPt * 0.86).length;
+          bodyH += Math.max(1, lines) * (bodyFontPt * 0.86 * 1.4 * PT_TO_MM) + 1.5;
+        }
+      }
+      h += block.twoColumn ? Math.ceil(bodyH / 1.85) + 4 : bodyH;
+      return h + 4;
+    }
+    case 'part7-questions': {
+      const qFontPt = Math.max(8.5, config.fontSizePt * 0.92);
+      const qLineMm = qFontPt * 1.46 * PT_TO_MM;
+      if (isToeic1012) {
+        const w = Math.max(40, contentWidthMm - 14);
+        let h = 4;
+        for (const item of block.items) {
+          h += Math.max(1, wrapTextToLines(item.stem, w, qFontPt).length) * qLineMm + 1.5;
+          if (item.quotedSentence) {
+            h += Math.max(1, wrapTextToLines(item.quotedSentence, w, qFontPt).length) * qLineMm + 3;
+          }
+          for (const opt of item.options) {
+            h += Math.max(1, wrapTextToLines(opt.text, w - 7, qFontPt).length) * qLineMm + 1;
+          }
+          h += 4;
+        }
+        return h + 4;
+      }
+      const splitIdx = Math.ceil(block.items.length / 2);
+      const leftItems = block.items.slice(0, splitIdx);
+      const rightItems = block.items.slice(splitIdx);
+      const colW = Math.max(26, (contentWidthMm - 8) / 2 - 9);
+      const calcColH = (colItems: Part7QuestionsBlock['items']) => {
+        let ch = 0;
+        for (const item of colItems) {
+          ch += Math.max(1, wrapTextToLines(item.stem, colW, qFontPt).length) * qLineMm + 1.4;
+          if (item.quotedSentence) {
+            ch += Math.max(1, wrapTextToLines(item.quotedSentence, colW, qFontPt).length) * qLineMm + 3;
+          }
+          for (const opt of item.options) {
+            ch += Math.max(1, wrapTextToLines(opt.text, colW - 7, qFontPt).length) * qLineMm + 0.95;
+          }
+          ch += 3.5;
+        }
+        return ch;
+      };
+      return Math.max(calcColH(leftItems), calcColH(rightItems)) + 5;
+    }
+    case 'part7-end': {
+      const lines = wrapTextToLines(block.text, contentWidthMm - 10, config.fontSizePt * 0.94).length;
+      return 10 + Math.max(1, lines) * (config.fontSizePt * 0.94 * 1.48 * PT_TO_MM) + 5;
+    }
     case 'pagebreak': {
       return 0;
     }
@@ -358,13 +471,16 @@ function estimateTableRowHeightMm(
   fontSizePt: number,
   tableLayout?: TableLayoutOverride,
   overrideHeightMm?: number,
-  isCompactComicGreen = false
+  isCompactComicGreen = false,
+  smartColWidthsPct?: number[]
 ): number {
   const tableWidthRatio = Math.min(1, Math.max(0.45, (tableLayout?.tableWidthPct ?? 100) / 100));
   const effectiveTableWidthMm = contentWidthMm * tableWidthRatio;
   const customCols =
     tableLayout?.colWidthsPct && tableLayout.colWidthsPct.length === colCount
       ? tableLayout.colWidthsPct
+      : smartColWidthsPct && smartColWidthsPct.length === colCount
+      ? smartColWidthsPct
       : null;
 
   const tableFontPt = isCompactComicGreen ? 9.0 : Math.max(8.5, fontSizePt - 0.8);
@@ -372,11 +488,11 @@ function estimateTableRowHeightMm(
   let maxLines = 1;
   for (let cIdx = 0; cIdx < row.length; cIdx++) {
     const colPct = customCols ? customCols[cIdx] : 100 / Math.max(1, colCount);
-    const cellWidth = Math.max(8, effectiveTableWidthMm * (colPct / 100) - (isCompactComicGreen ? 3.0 : 3.6));
+    const cellWidth = Math.max(8, effectiveTableWidthMm * (colPct / 100) - (isCompactComicGreen ? 3.2 : 5.2));
     const wrapped = wrapTextToLines(row[cIdx], cellWidth, tableFontPt);
     if (wrapped.length > maxLines) maxLines = wrapped.length;
   }
-  return Math.max(maxLines * lineMm + (isCompactComicGreen ? 2.5 : 4.0), overrideHeightMm ?? 0);
+  return Math.max(maxLines * lineMm + (isCompactComicGreen ? 2.5 : 4.2), overrideHeightMm ?? 0);
 }
 
 export function paginateManuscript(
@@ -685,6 +801,7 @@ export function paginateManuscript(
         } else if (nextBlock.type === 'table') {
           const tbl = nextBlock as TableBlock;
           const tblLayout = config.tableLayouts?.[tbl.autoNumber];
+          const smartCols = computeSmartTableSizing(tbl.headers, tbl.rows).colWidthsPct;
           const capH = isThComicGreenTpl ? 5.0 : 7.5;
           const headH = estimateTableRowHeightMm(
             tbl.headers,
@@ -693,7 +810,8 @@ export function paginateManuscript(
             config.fontSizePt,
             tblLayout,
             tblLayout?.rowHeightsMm?.[-1],
-            isThComicGreenTpl
+            isThComicGreenTpl,
+            smartCols
           );
           const firstRowH = tbl.rows[0]
             ? estimateTableRowHeightMm(
@@ -703,7 +821,8 @@ export function paginateManuscript(
                 config.fontSizePt,
                 tblLayout,
                 tblLayout?.rowHeightsMm?.[0],
-                isThComicGreenTpl
+                isThComicGreenTpl,
+                smartCols
               )
             : 0;
           minFollowHeight = capH + headH + firstRowH;
@@ -855,6 +974,7 @@ export function paginateManuscript(
       const tBlock = block as TableBlock;
       const tblLayout = config.tableLayouts?.[tBlock.autoNumber];
       const colCount = tBlock.headers.length;
+      const smartCols = computeSmartTableSizing(tBlock.headers, tBlock.rows).colWidthsPct;
       const captionH = isThComicGreenTpl ? 5.0 : 7.5;
       const theadH = estimateTableRowHeightMm(
         tBlock.headers,
@@ -863,7 +983,8 @@ export function paginateManuscript(
         config.fontSizePt,
         tblLayout,
         tblLayout?.rowHeightsMm?.[-1],
-        isThComicGreenTpl
+        isThComicGreenTpl,
+        smartCols
       );
       const rowHeights = tBlock.rows.map((r, rIdx) =>
         estimateTableRowHeightMm(
@@ -873,7 +994,8 @@ export function paginateManuscript(
           config.fontSizePt,
           tblLayout,
           tblLayout?.rowHeightsMm?.[rIdx],
-          isThComicGreenTpl
+          isThComicGreenTpl,
+          smartCols
         )
       );
 
@@ -1014,15 +1136,25 @@ export function paginateManuscript(
     }
 
     // Atomic Keep-Together Blocks
-    const isPart6FullWidth =
+    const isPart6Or7FullWidth =
       block.type === 'part6-header' ||
       block.type === 'part6-passage' ||
-      block.type === 'part6-questions';
-    const blockWidthForEst = isPart6FullWidth ? rawContentWidthMm : contentWidthMm;
+      block.type === 'part6-questions' ||
+      block.type === 'part7-header' ||
+      block.type === 'part7-cluster' ||
+      block.type === 'part7-passage' ||
+      block.type === 'part7-questions' ||
+      block.type === 'part7-end';
+    const blockWidthForEst = isPart6Or7FullWidth ? rawContentWidthMm : contentWidthMm;
     const atomicHeight = estimateBlockBaseHeight(block, blockWidthForEst, config);
     auditStats.keepTogetherBlocks++;
 
-    const extraKeepNextH = block.type === 'part6-header' ? 42 : 0;
+    const extraKeepNextH =
+      block.type === 'part6-header' || block.type === 'part7-header'
+        ? 42
+        : block.type === 'part7-cluster'
+        ? 38
+        : 0;
     if (
       !isManualBreakOnly &&
       page.fragments.length > 0 &&
@@ -1059,6 +1191,21 @@ export function paginateManuscript(
         break;
       case 'part6-questions':
         page.fragments.push({ kind: 'part6-questions', block: block as Part6QuestionsBlock });
+        break;
+      case 'part7-header':
+        page.fragments.push({ kind: 'part7-header', block: block as Part7HeaderBlock });
+        break;
+      case 'part7-cluster':
+        page.fragments.push({ kind: 'part7-cluster', block: block as Part7ClusterBlock });
+        break;
+      case 'part7-passage':
+        page.fragments.push({ kind: 'part7-passage', block: block as Part7PassageBlock });
+        break;
+      case 'part7-questions':
+        page.fragments.push({ kind: 'part7-questions', block: block as Part7QuestionsBlock });
+        break;
+      case 'part7-end':
+        page.fragments.push({ kind: 'part7-end', block: block as Part7EndBlock });
         break;
     }
     page.usedHeightMm += atomicHeight;

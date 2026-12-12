@@ -4,11 +4,14 @@ import { DEFAULT_MONO_CSS, IPA_FONT_CSS } from '../data/presets';
 export interface TextRun {
   text: string;
   bold: boolean;
+  italic?: boolean;
   color?: string;
   isIpa?: boolean;
   isCode?: boolean;
   isLineBreak?: boolean;
   blankNumber?: string;
+  insertMarker?: string;
+  checkbox?: 'checked' | 'unchecked';
 }
 
 const IPA_CHAR_REGEX = /[\u0250-\u02AF\u02B0-\u02FFˈˌːθðʃʒŋæɑɒɔəɛɜɪʊʌ]/;
@@ -17,51 +20,99 @@ function splitIpaAndCode(
   text: string,
   bold: boolean,
   color: string | undefined,
-  ipaFontEnabled: boolean
+  ipaFontEnabled: boolean,
+  italic = false
 ): TextRun[] {
   if (!text) return [];
   const out: TextRun[] = [];
-  // Match `<br>`, `<br/>`, `[br]`, real newline, `[blank:139]`, `[___139___]`, `[IPA: ...]`, `` `code` ``, or `/ipa_with_phonetics/`
+  // Match:
+  // 1: <br>, <br/>, [br], newline
+  // 2: [blank:139]
+  // 3: [___139___]
+  // 4: [ins:1]..[ins:4]
+  // 5: — [1] — or -- [1] --
+  // 6: standalone [1]..[4] (when preceded by start/space/open-punct and followed by end/space/punct)
+  // 7: checkbox [x] / [X] / [ ]
+  // 8: [IPA: ...]
+  // 9: `code`
+  // 10: /ipa_with_phonetics/
   const subRegex =
-    /(<br\s*\/?>|\[br\]|\r?\n)|\[blank:\s*([^\]]+)\]|\[_{2,}\s*([^\s_\]]+)\s*_{2,}\]|\[IPA:\s*([^\]]+)\]|`([^`]+)`|(\/[^/\n]{1,40}\/)/gi;
+    /(<br\s*\/?>|\[br\]|\r?\n)|\[blank:\s*([^\]]+)\]|\[_{2,}\s*([^\s_\]]+)\s*_{2,}\]|\[ins:\s*([1-4])\]|(?:—|–|--)\s*\[([1-4])\]\s*(?:—|–|--)|(?<=^|[\s("“])\[([1-4])\](?=$|[\s.,;!?)"”])|(\[(?:x|X| )\])|\[IPA:\s*([^\]]+)\]|`([^`]+)`|(\/[^/\n]{1,40}\/)/gi;
   let last = 0;
   let m: RegExpExecArray | null;
 
   while ((m = subRegex.exec(text)) !== null) {
     if (m.index > last) {
-      out.push({ text: text.slice(last, m.index), bold, color });
+      out.push({ text: text.slice(last, m.index), bold, italic, color });
     }
     if (m[1] !== undefined) {
       out.push({ text: '\n', bold: false, isLineBreak: true });
     } else if (m[2] !== undefined) {
       const num = m[2].trim().replace(/\.$/, '');
-      out.push({ text: num, bold, color, blankNumber: num });
+      out.push({ text: num, bold, italic, color, blankNumber: num });
     } else if (m[3] !== undefined) {
       const num = m[3].trim().replace(/\.$/, '');
-      out.push({ text: num, bold, color, blankNumber: num });
-    } else if (m[4] !== undefined) {
-      out.push({ text: m[4].trim(), bold, color, isIpa: ipaFontEnabled });
-    } else if (m[5] !== undefined) {
-      out.push({ text: m[5], bold, color, isCode: true });
-    } else if (m[6] !== undefined) {
-      const candidate = m[6];
+      out.push({ text: num, bold, italic, color, blankNumber: num });
+    } else if (m[4] !== undefined || m[5] !== undefined || m[6] !== undefined) {
+      const num = (m[4] || m[5] || m[6]).trim();
+      out.push({ text: `— [${num}] —`, bold: true, italic: false, color, insertMarker: num });
+    } else if (m[7] !== undefined) {
+      const checked = m[7].toLowerCase() === '[x]';
+      out.push({
+        text: checked ? '☑' : '☐',
+        bold,
+        italic,
+        color,
+        checkbox: checked ? 'checked' : 'unchecked',
+      });
+    } else if (m[8] !== undefined) {
+      out.push({ text: m[8].trim(), bold, italic, color, isIpa: ipaFontEnabled });
+    } else if (m[9] !== undefined) {
+      out.push({ text: m[9], bold, italic, color, isCode: true });
+    } else if (m[10] !== undefined) {
+      const candidate = m[10];
       if (ipaFontEnabled && IPA_CHAR_REGEX.test(candidate)) {
-        out.push({ text: candidate, bold, color, isIpa: true });
+        out.push({ text: candidate, bold, italic, color, isIpa: true });
       } else {
-        out.push({ text: candidate, bold, color });
+        out.push({ text: candidate, bold, italic, color });
       }
     }
     last = m.index + m[0].length;
   }
 
   if (last < text.length) {
-    out.push({ text: text.slice(last), bold, color });
+    out.push({ text: text.slice(last), bold, italic, color });
   }
-  return out.length > 0 ? out : [{ text, bold, color }];
+  return out.length > 0 ? out : [{ text, bold, italic, color }];
+}
+
+function splitItalicAndSub(
+  text: string,
+  bold: boolean,
+  color: string | undefined,
+  ipaFontEnabled: boolean
+): TextRun[] {
+  if (!text) return [];
+  // Match *italic* safely: not preceded/followed by *, opening * not followed by space, closing * not preceded by space
+  const italicRegex = /(?<!\*)\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g;
+  const out: TextRun[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = italicRegex.exec(text)) !== null) {
+    if (m.index > last) {
+      out.push(...splitIpaAndCode(text.slice(last, m.index), bold, color, ipaFontEnabled, false));
+    }
+    out.push(...splitIpaAndCode(m[1], bold, color, ipaFontEnabled, true));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) {
+    out.push(...splitIpaAndCode(text.slice(last), bold, color, ipaFontEnabled, false));
+  }
+  return out.length > 0 ? out : splitIpaAndCode(text, bold, color, ipaFontEnabled, false);
 }
 
 /**
- * Parses **bold**, [color:#HEX]...[/color], [blank:139], [___139___], [IPA: ...], /IPA/, `code`, and <br>/[br] inline formatting markers.
+ * Parses **bold**, *italic*, [color:#HEX]...[/color], [blank:139], [___139___], [ins:1] / — [1] — / [1], [x]/[ ], [IPA: ...], /IPA/, `code`, and <br>/[br] inline formatting markers.
  */
 export function parseInlineRuns(
   input: string,
@@ -76,7 +127,7 @@ export function parseInlineRuns(
   while ((match = tokenRegex.exec(input)) !== null) {
     if (match.index > lastIndex) {
       runs.push(
-        ...splitIpaAndCode(
+        ...splitItalicAndSub(
           input.slice(lastIndex, match.index),
           false,
           undefined,
@@ -93,7 +144,7 @@ export function parseInlineRuns(
       while ((bMatch = boldRegex.exec(inner)) !== null) {
         if (bMatch.index > innerLast) {
           runs.push(
-            ...splitIpaAndCode(
+            ...splitItalicAndSub(
               inner.slice(innerLast, bMatch.index),
               false,
               hex,
@@ -101,12 +152,12 @@ export function parseInlineRuns(
             )
           );
         }
-        runs.push(...splitIpaAndCode(bMatch[1], true, hex, ipaFontEnabled));
+        runs.push(...splitItalicAndSub(bMatch[1], true, hex, ipaFontEnabled));
         innerLast = bMatch.index + bMatch[0].length;
       }
       if (innerLast < inner.length) {
         runs.push(
-          ...splitIpaAndCode(inner.slice(innerLast), false, hex, ipaFontEnabled)
+          ...splitItalicAndSub(inner.slice(innerLast), false, hex, ipaFontEnabled)
         );
       }
     } else if (match[3] !== undefined) {
@@ -117,7 +168,7 @@ export function parseInlineRuns(
       while ((cMatch = colorRegex.exec(inner)) !== null) {
         if (cMatch.index > innerLast) {
           runs.push(
-            ...splitIpaAndCode(
+            ...splitItalicAndSub(
               inner.slice(innerLast, cMatch.index),
               true,
               undefined,
@@ -126,13 +177,13 @@ export function parseInlineRuns(
           );
         }
         runs.push(
-          ...splitIpaAndCode(cMatch[2], true, cMatch[1], ipaFontEnabled)
+          ...splitItalicAndSub(cMatch[2], true, cMatch[1], ipaFontEnabled)
         );
         innerLast = cMatch.index + cMatch[0].length;
       }
       if (innerLast < inner.length) {
         runs.push(
-          ...splitIpaAndCode(
+          ...splitItalicAndSub(
             inner.slice(innerLast),
             true,
             undefined,
@@ -146,7 +197,7 @@ export function parseInlineRuns(
 
   if (lastIndex < input.length) {
     runs.push(
-      ...splitIpaAndCode(
+      ...splitItalicAndSub(
         input.slice(lastIndex),
         false,
         undefined,
@@ -170,17 +221,55 @@ export function renderInlineReact(
   if (
     runs.length === 1 &&
     !runs[0].bold &&
+    !runs[0].italic &&
     !runs[0].color &&
     !runs[0].isIpa &&
     !runs[0].isCode &&
     !runs[0].isLineBreak &&
-    !runs[0].blankNumber
+    !runs[0].blankNumber &&
+    !runs[0].insertMarker &&
+    !runs[0].checkbox
   ) {
     return runs[0].text;
   }
   return runs.map((run, i) => {
     if (run.isLineBreak) {
       return React.createElement('br', { key: i });
+    }
+    if (run.insertMarker) {
+      return React.createElement(
+        'span',
+        {
+          key: i,
+          style: {
+            display: 'inline-block',
+            whiteSpace: 'nowrap',
+            fontWeight: 700,
+            letterSpacing: '0.01em',
+            margin: `0 ${Math.max(1.5, Math.round(2.5 * scale * 10) / 10)}px`,
+            color: run.color || undefined,
+          },
+        },
+        `— [${run.insertMarker}] —`
+      );
+    }
+    if (run.checkbox) {
+      return React.createElement(
+        'span',
+        {
+          key: i,
+          style: {
+            display: 'inline-block',
+            fontSize: '1.08em',
+            lineHeight: 1,
+            verticalAlign: '-0.06em',
+            marginRight: `${Math.max(2, Math.round(3 * scale))}px`,
+            fontWeight: 600,
+            color: run.color || undefined,
+          },
+        },
+        run.checkbox === 'checked' ? '☑' : '☐'
+      );
     }
     if (run.blankNumber) {
       const widthPx = Math.round(66 * scale);
@@ -224,7 +313,7 @@ export function renderInlineReact(
         )
       );
     }
-    if (!run.bold && !run.color && !run.isIpa && !run.isCode) return run.text;
+    if (!run.bold && !run.italic && !run.color && !run.isIpa && !run.isCode) return run.text;
     const style: React.CSSProperties = {};
     if (run.color) {
       style.color = run.color;
@@ -238,6 +327,9 @@ export function renderInlineReact(
         style.padding = '0 2px';
         style.borderRadius = '2px';
       }
+    }
+    if (run.italic) {
+      style.fontStyle = 'italic';
     }
     if (run.isIpa) {
       style.fontFamily = IPA_FONT_CSS;
@@ -255,8 +347,12 @@ export function stripFormattingMarkers(input: string): string {
     .replace(/<br\s*\/?>|\[br\]/gi, '\n')
     .replace(/\[blank:\s*([^\]]+)\]/gi, '__________')
     .replace(/\[_{2,}\s*([^\s_\]]+)\s*_{2,}\]/g, '__________')
+    .replace(/\[ins:\s*([1-4])\]/gi, '— [$1] —')
+    .replace(/\[x\]/gi, '☑')
+    .replace(/\[ \]/g, '☐')
     .replace(/\[color:#[0-9a-fA-F]{3,8}\]([\s\S]*?)\[\/color\]/g, '$1')
     .replace(/\[IPA:\s*([^\]]+)\]/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/\*\*([\s\S]+?)\*\*/g, '$1');
+    .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+    .replace(/(?<!\*)\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g, '$1');
 }

@@ -232,6 +232,11 @@ export type BlockType =
   | 'part6-header'
   | 'part6-passage'
   | 'part6-questions'
+  | 'part7-header'
+  | 'part7-cluster'
+  | 'part7-passage'
+  | 'part7-questions'
+  | 'part7-end'
   | 'pagebreak';
 
 export interface BaseBlock {
@@ -367,6 +372,85 @@ export interface Part6QuestionsBlock extends BaseBlock {
   items: Part6QuestionItem[];
 }
 
+export interface Part7HeaderBlock extends BaseBlock {
+  type: 'part7-header';
+  testLabel?: string;
+  directions: string;
+}
+
+export interface Part7ClusterBlock extends BaseBlock {
+  type: 'part7-cluster';
+  questionRange: string;
+  textType: string;
+}
+
+export interface Part7TableCell {
+  text: string;
+  rowSpan?: number;
+  colSpan?: number;
+  isGroupHeader?: boolean;
+  isMergedPlaceholder?: boolean;
+}
+
+export interface Part7TableData {
+  headers: string[];
+  rows: Part7TableCell[][];
+  hasHeaderRow: boolean;
+}
+
+export interface Part7MessageItem {
+  sender: string;
+  time?: string;
+  text: string;
+  speakerIndex: number; // 0 = first speaker (left), 1 = second speaker (right), 2+ = alternating/left-tinted
+}
+
+export type Part7BodyNode =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'list'; items: string[] }
+  | { kind: 'table'; table: Part7TableData }
+  | { kind: 'signature'; name: string }
+  | { kind: 'dual-header'; leftLines: string[]; rightLines: string[] }
+  | { kind: 'dual-box'; leftLines: string[]; rightLines: string[] }
+  | { kind: 'divider' }
+  | { kind: 'footnote'; text: string };
+
+export interface Part7PassageBlock extends BaseBlock {
+  type: 'part7-passage';
+  questionRange?: string; // Present when inline e.g. [Đoạn Part 7: 147-148 | notice], absent on secondary passage
+  textType: string; // e.g. 'e-mail', 'text-message chain', 'article', 'Web page', 'coupon', etc.
+  twoColumn?: boolean; // true when `| 2cot` or `| 2 cột` is specified
+  showLeadIn: boolean; // true if questionRange is provided directly on this passage
+  webUrl?: string; // [Web: https://...]
+  menuItems?: { label: string; active: boolean }[]; // [Menu: Home | About* | Contact]
+  badgeLabel?: string; // [Nhãn: *E-mail*] or [Nhãn: E-Mail Message]
+  docTitle?: string; // [Tiêu đề: ...]
+  docSubtitle?: string; // [Phụ đề: ...]
+  authorByline?: string; // [Tác giả: By ...]
+  starRating?: { rating: number; max: number }; // [Sao: 5] or [Sao: 4/5]
+  emailHeaders: { label: string; value: string }[]; // To:, From:, Cc:, Bcc:, Date:, Subject:, Re:, Attachment:, Contact:
+  messages?: Part7MessageItem[]; // For text-message chain / text message / online chat discussion / chat
+  bodyNodes: Part7BodyNode[];
+  rawBodyLines: string[];
+}
+
+export interface Part7QuestionItem {
+  number: string;
+  stem: string;
+  quotedSentence?: string;
+  options: { label: string; text: string }[];
+}
+
+export interface Part7QuestionsBlock extends BaseBlock {
+  type: 'part7-questions';
+  items: Part7QuestionItem[];
+}
+
+export interface Part7EndBlock extends BaseBlock {
+  type: 'part7-end';
+  text: string;
+}
+
 export interface PageBreakBlock extends BaseBlock {
   type: 'pagebreak';
   label?: string;
@@ -388,6 +472,11 @@ export type ManuscriptBlock =
   | Part6HeaderBlock
   | Part6PassageBlock
   | Part6QuestionsBlock
+  | Part7HeaderBlock
+  | Part7ClusterBlock
+  | Part7PassageBlock
+  | Part7QuestionsBlock
+  | Part7EndBlock
   | PageBreakBlock;
 
 export interface ParsedManuscript {
@@ -407,6 +496,7 @@ export interface ParsedManuscript {
     lists: number;
     parallels: number;
     part6Sets: number;
+    part7Sets: number;
     words: number;
   };
 }
@@ -494,6 +584,26 @@ export type RenderedFragment =
   | {
       kind: 'part6-questions';
       block: Part6QuestionsBlock;
+    }
+  | {
+      kind: 'part7-header';
+      block: Part7HeaderBlock;
+    }
+  | {
+      kind: 'part7-cluster';
+      block: Part7ClusterBlock;
+    }
+  | {
+      kind: 'part7-passage';
+      block: Part7PassageBlock;
+    }
+  | {
+      kind: 'part7-questions';
+      block: Part7QuestionsBlock;
+    }
+  | {
+      kind: 'part7-end';
+      block: Part7EndBlock;
     }
   | {
       kind: 'pagebreak-marker';

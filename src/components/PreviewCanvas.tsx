@@ -472,6 +472,74 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
           </select>
         </div>
 
+        <div className="h-4 w-px bg-zinc-200 hidden sm:block" aria-hidden="true" />
+
+        {/* Starting Page Number Control */}
+        <div className="flex items-center gap-1.5">
+          <label
+            htmlFor="quick-page-start"
+            className="text-[11px] font-semibold text-zinc-600 whitespace-nowrap"
+          >
+            Trang bắt đầu:
+          </label>
+          <div className="inline-flex items-center bg-white border border-zinc-200 rounded-md overflow-hidden">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateConfig({
+                  pageNumberStart: Math.max(1, (config.pageNumberStart ?? 1) - 1),
+                })
+              }
+              disabled={(config.pageNumberStart ?? 1) <= 1}
+              className="px-1.5 py-1 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 disabled:opacity-40 transition-colors cursor-pointer"
+              title="Giảm số trang bắt đầu"
+              aria-label="Giảm số trang bắt đầu"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <input
+              id="quick-page-start"
+              type="number"
+              min={0}
+              max={9999}
+              value={config.pageNumberStart ?? 1}
+              onChange={(e) => {
+                const raw = parseInt(e.target.value, 10);
+                if (!Number.isNaN(raw)) {
+                  onUpdateConfig({ pageNumberStart: Math.max(0, Math.min(9999, raw)) });
+                }
+              }}
+              className="w-[50px] px-1 py-1 text-xs font-mono tabular-nums font-semibold text-center text-zinc-900 bg-white border-x border-zinc-200 focus:outline-none focus:bg-blue-50/40"
+              title="Nhập số trang bắt đầu của giáo trình (vd: 1, 5, 21, 101...)"
+              aria-label="Số trang bắt đầu của giáo trình"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateConfig({
+                  pageNumberStart: Math.min(9999, (config.pageNumberStart ?? 1) + 1),
+                })
+              }
+              className="px-1.5 py-1 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+              title="Tăng số trang bắt đầu"
+              aria-label="Tăng số trang bắt đầu"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {(config.pageNumberStart ?? 1) !== 1 && (
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ pageNumberStart: 1 })}
+              className="p-1 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/70 rounded transition-colors cursor-pointer"
+              title="Đặt lại số trang bắt đầu về 1"
+              aria-label="Đặt lại số trang bắt đầu về 1"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         {/* Dedicated Part 6 Teaching & Note-Taking Line Spacing Control */}
         {parsed.counts.part6Sets > 0 && (
           <>

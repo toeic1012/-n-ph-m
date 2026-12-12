@@ -8,6 +8,7 @@ import {
 } from '../data/presets';
 import { BookConfig, ParsedManuscript, TextAlignment } from '../types/typesetting';
 import { parseInlineRuns } from './inlineFormatting';
+import { computeSmartTableSizing } from './tableSizing';
 
 function escapeHtml(str: string): string {
   return str
@@ -30,11 +31,20 @@ function renderHtmlInline(
       if (r.blankNumber) {
         return `<span class="p6-blank"><span class="p6-blank-num">${escapeHtml(r.blankNumber)}.</span></span>`;
       }
+      if (r.insertMarker) {
+        return `<span class="p7-ins-marker">— [${escapeHtml(r.insertMarker)}] —</span>`;
+      }
+      if (r.checkbox) {
+        return `<span class="p7-checkbox">${r.checkbox === 'checked' ? '&#9745;' : '&#9744;'}</span>`;
+      }
       let content = escapeHtml(r.text);
       if (r.isIpa) {
         content = `<span class="ipa-span">${content}</span>`;
       } else if (r.isCode) {
         content = `<code class="inline-code" style="font-family: ${monoCss};">${content}</code>`;
+      }
+      if (r.italic) {
+        content = `<em>${content}</em>`;
       }
       if (r.bold && r.color) {
         return `<strong style="color: ${r.color};">${content}</strong>`;
@@ -67,11 +77,20 @@ function renderLatexInline(str: string, ipaEnabled = true): string {
       if (r.blankNumber) {
         return `\\,\\underset{\\textbf{${escapeLatex(r.blankNumber)}.}}{\\underline{\\hspace{1.8cm}}}\\,`;
       }
+      if (r.insertMarker) {
+        return `\\mbox{\\textbf{--- [${escapeLatex(r.insertMarker)}] ---}}`;
+      }
+      if (r.checkbox) {
+        return r.checkbox === 'checked' ? '$\\boxtimes$\\,' : '$\\square$\\,';
+      }
       let safe = escapeLatex(r.text);
       if (r.isCode) {
         safe = `\\texttt{${safe}}`;
       } else if (r.isIpa) {
         safe = `{\\ipafont ${safe}}`;
+      }
+      if (r.italic) {
+        safe = `\\textit{${safe}}`;
       }
       const hex = r.color ? r.color.replace('#', '').toUpperCase() : null;
       if (r.bold && hex) {
@@ -1944,7 +1963,11 @@ ${
 }
 
 body {
-  font-family: ${pairing.bodyCss};
+  ${
+    config.pageNumberStart && config.pageNumberStart !== 1
+      ? `counter-reset: page ${Math.max(0, Math.round(config.pageNumberStart) - 1)};\n  `
+      : ''
+  }font-family: ${pairing.bodyCss};
   font-size: ${typo.bodyPt}pt;
   line-height: ${config.lineHeight};
   color: ${textCol};
@@ -2563,6 +2586,7 @@ figcaption {
 
 table {
   width: 100%;
+  table-layout: auto;
   border-collapse: collapse;
   font-size: ${typo.boxPt}pt;
   line-height: 1.35;
@@ -2576,9 +2600,16 @@ thead {
 
 th, td {
   border-bottom: 0.5pt solid ${borderCol};
-  padding: 4.5pt 6pt;
+  padding: 6px 10px;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+th.col-nowrap, td.col-nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 th {
@@ -2829,6 +2860,56 @@ th {
   align-items: baseline;
 }
 
+/* ===== TOEIC PART 7 ETS 2026 ===== */
+.p7-ins-marker { display: inline-block; white-space: nowrap; font-weight: 700; margin: 0 2pt; }
+.p7-checkbox { display: inline-block; font-size: 1.08em; margin-right: 2.5pt; }
+.p7-cluster { font-weight: 700; font-size: ${Math.max(8.8, config.fontSizePt * 0.94)}pt; margin: 9pt 0 5pt; break-after: avoid; page-break-after: avoid; color: ${textCol}; }
+.p7-cluster .p7-range { color: ${primaryCol}; }
+.p7-passage-wrap { margin: 6pt 0 9pt; }
+.p7-frame { border: 1.1pt solid #334155; background: #FFFFFF; padding: 8.5pt 11pt; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: ${Math.max(1.42, config.lineHeight * 0.95)}; }
+.p7-frame.p7-coupon { border: 2pt dashed #1E293B; text-align: center; }
+.p7-frame.p7-invitation { border: 1.4pt solid #1E293B; outline: 0.75pt solid #1E293B; outline-offset: -4pt; padding: 13pt 18pt; text-align: center; }
+.p7-frame.p7-receipt { width: 70%; margin: 0 auto; border-top: 2pt dashed #1E293B; border-bottom: 2pt dashed #1E293B; font-family: ${monoCss}; font-size: ${Math.max(8, config.fontSizePt * 0.88)}pt; }
+.p7-browser { border: 1.2pt solid #334155; border-radius: 3pt; overflow: hidden; background: #FFFFFF; }
+.p7-browser-bar { display: flex; align-items: center; gap: 6pt; background: ${boxBgCol}; border-bottom: 0.9pt solid #334155; padding: 4pt 7pt; font-family: ${monoCss}; font-size: 7.8pt; }
+.p7-browser-url { flex: 1; background: #FFFFFF; border: 0.75pt solid #334155; border-radius: 2pt; padding: 1.5pt 5pt; }
+.p7-menu-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12pt; border-bottom: 0.75pt solid #CBD5E1; padding: 3.5pt 8pt; font-size: 8.2pt; }
+.p7-menu-active { font-weight: 800; color: ${primaryCol}; border-bottom: 1.4pt solid ${primaryCol}; }
+.p7-sms-bezel { width: 84%; margin: 0 auto; border: 2pt solid #1E293B; border-radius: 12pt; padding: 7pt 8pt; background: #FFFFFF; }
+.p7-sms-screen { background: #F1F5F9; border: 0.9pt solid #1E293B; border-radius: 4pt; padding: 7pt 8pt; display: flex; flex-direction: column; gap: 5pt; }
+.p7-sms-row { display: flex; }
+.p7-sms-row.right { justify-content: flex-end; }
+.p7-sms-card { max-width: 84%; background: #FFFFFF; border: 0.9pt solid #1E293B; border-radius: 6pt; padding: 4.5pt 7pt; font-size: ${Math.max(8.2, config.fontSizePt * 0.9)}pt; }
+.p7-sms-row.third .p7-sms-card { border-style: dashed; border-left: 2.5pt solid #1E293B; }
+.p7-sms-sender { font-weight: 700; color: ${primaryCol}; font-size: 8pt; margin-bottom: 1.5pt; }
+.p7-chat-win { border: 1.2pt solid #334155; border-radius: 3pt; overflow: hidden; background: #FFFFFF; }
+.p7-chat-bar { background: ${boxBgCol}; border-bottom: 0.9pt solid #334155; padding: 4pt 8pt; font-weight: 700; color: ${primaryCol}; font-size: 8.5pt; }
+.p7-chat-body { padding: 7pt 10pt; }
+.p7-chat-msg { padding-bottom: 4pt; margin-bottom: 4pt; border-bottom: 0.6pt dotted #CBD5E1; }
+.p7-chat-msg:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.p7-doc-title { font-family: ${pairing.headingCss}; font-size: ${Math.max(10.5, config.fontSizePt * 1.16)}pt; font-weight: 800; color: ${primaryCol}; margin-bottom: 2.5pt; }
+.p7-doc-subtitle { font-style: italic; color: ${colors.subTextCol}; margin-bottom: 2pt; }
+.p7-doc-byline { font-weight: 600; font-size: 8.2pt; color: ${colors.subTextCol}; margin-bottom: 5pt; }
+.p7-stars { color: ${accentCol}; font-size: 11pt; margin-bottom: 3pt; }
+.p7-two-col { column-count: 2; column-gap: 16pt; column-rule: 0.6pt solid #CBD5E1; text-align: justify; }
+.p7-dual-header { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; border-bottom: 0.8pt solid #CBD5E1; padding-bottom: 5pt; margin-bottom: 6pt; }
+.p7-dual-header > div:last-child { text-align: right; }
+.p7-dual-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8pt; margin: 5pt 0; }
+.p7-dual-box > div { border: 0.8pt solid #334155; padding: 5pt 7pt; }
+.p7-signature { font-family: 'Dancing Script', cursive; font-size: 16pt; font-weight: 700; color: ${primaryCol}; margin: 4pt 0 2pt; }
+.p7-table { width: 100%; border-collapse: collapse; margin: 5pt 0 6pt; font-size: ${Math.max(7.8, config.fontSizePt * 0.86)}pt; border: 0.9pt solid #334155; }
+.p7-table th, .p7-table td { border: 0.6pt solid #CBD5E1; padding: 2.8pt 5pt; text-align: left; vertical-align: top; }
+.p7-table th { background: ${boxBgCol}; font-weight: 700; color: ${primaryCol}; border-bottom: 1pt solid #334155; }
+.p7-table td.p7-grp { background: ${boxBgCol}; font-weight: 700; color: ${primaryCol}; }
+.p7-footnote { font-size: 7.8pt; font-style: italic; color: ${colors.subTextCol}; margin-top: 3pt; }
+.p7-questions { margin: 5pt 0 11pt; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18pt; align-items: start; }
+.p7-questions.p7-questions-vertical { grid-template-columns: 1fr; row-gap: 10pt; }
+.p7-q-col { display: flex; flex-direction: column; gap: 8.5pt; min-width: 0; }
+.p7-q-item { display: grid; grid-template-columns: 24pt minmax(0, 1fr); align-items: baseline; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: 1.46; break-inside: avoid; page-break-inside: avoid; }
+.p7-q-stem { font-weight: 500; margin-bottom: 3pt; }
+.p7-q-quote { font-style: italic; margin: 4pt 0 5pt; }
+.p7-end-banner { margin: 12pt 0 8pt; border-top: 1.5pt solid ${primaryCol}; border-bottom: 1.5pt solid ${primaryCol}; background: ${boxBgCol}; padding: 8pt 12pt; text-align: center; font-weight: 700; font-size: ${Math.max(8.8, config.fontSizePt * 0.94)}pt; break-inside: avoid; }
+
 .p6-opt-lbl {
   font-weight: 600;
   white-space: nowrap;
@@ -3069,31 +3150,45 @@ ${getTemplateHtmlCss()}`;
             ? `${tblLabel}: ${block.caption}`
             : tblLabel || block.caption;
         const widthPct = tblLayout?.tableWidthPct ?? 100;
-        const hasCols =
+        const smart = computeSmartTableSizing(block.headers, block.rows);
+        const hasCustomCols = Boolean(
           tblLayout?.colWidthsPct &&
-          tblLayout.colWidthsPct.length === block.headers.length;
-        const tableStyleAttr =
-          tblLayout && (widthPct !== 100 || hasCols)
-            ? ` style="width: ${widthPct}%; table-layout: fixed;"`
-            : '';
-        const colgroup = hasCols
-          ? `\n      <colgroup>\n        ${tblLayout!.colWidthsPct!
-              .map((w) => `<col style="width: ${w.toFixed(1)}%;" />`)
-              .join('')}\n      </colgroup>`
-          : '';
+            tblLayout.colWidthsPct.length === block.headers.length
+        );
+        const effectiveCols = hasCustomCols
+          ? tblLayout!.colWidthsPct!
+          : smart.colWidthsPct;
+        const tableStyleAttr = ` style="width: ${widthPct}%; table-layout: ${
+          hasCustomCols ? 'fixed' : 'auto'
+        };"`;
+        const colgroup = `\n      <colgroup>\n        ${effectiveCols
+          .map((w) => `<col style="width: ${w.toFixed(1)}%;" />`)
+          .join('')}\n      </colgroup>`;
         const headH = tblLayout?.rowHeightsMm?.[-1];
-        const buildCellStyle = (hMm?: number, cAlign?: 'left' | 'center' | 'right') => {
+        const buildCellAttrs = (
+          colIdx: number,
+          hMm?: number,
+          isHeader = false
+        ) => {
+          const cAlign =
+            tblLayout?.colAligns?.[colIdx] ??
+            (isHeader && intlTpl === 'russia'
+              ? 'center'
+              : smart.defaultAligns[colIdx]);
           const parts: string[] = [];
           if (hMm) parts.push(`height: ${hMm}mm;`);
-          if (cAlign) parts.push(`text-align: ${cAlign};`);
-          return parts.length > 0 ? ` style="${parts.join(' ')}"` : '';
+          if (cAlign && cAlign !== 'left') parts.push(`text-align: ${cAlign};`);
+          const styleAttr = parts.length > 0 ? ` style="${parts.join(' ')}"` : '';
+          const isNoWrap = !hasCustomCols && smart.noWrapCols[colIdx];
+          const clsAttr = isNoWrap ? ' class="col-nowrap"' : '';
+          return `${clsAttr}${styleAttr}`;
         };
         return `  <div class="table-wrap">
     <div class="table-caption">${escapeHtml(fullCaption)}</div>
     <table${tableStyleAttr}>${colgroup}
       <thead>
         <tr>${block.headers
-          .map((h, hIdx) => `<th${buildCellStyle(headH, tblLayout?.colAligns?.[hIdx])}>${escapeHtml(h)}</th>`)
+          .map((h, hIdx) => `<th${buildCellAttrs(hIdx, headH, true)}>${escapeHtml(h)}</th>`)
           .join('')}</tr>
       </thead>
       <tbody>
@@ -3101,7 +3196,7 @@ ${getTemplateHtmlCss()}`;
           .map((r, rIdx) => {
             const rowH = tblLayout?.rowHeightsMm?.[rIdx];
             return `<tr>${r
-              .map((c, cIdx) => `<td${buildCellStyle(rowH, tblLayout?.colAligns?.[cIdx])}>${renderHtmlInline(c, ipaEnabled, monoCss)}</td>`)
+              .map((c, cIdx) => `<td${buildCellAttrs(cIdx, rowH, false)}>${renderHtmlInline(c, ipaEnabled, monoCss)}</td>`)
               .join('')}</tr>`;
           })
           .join('\n        ')}
@@ -3254,6 +3349,157 @@ ${renderColHtml(block.items.slice(splitIdx))}
     </div>
   </section>`;
       }
+      case 'part7-header': {
+        const dirM = block.directions.match(/^(Directions\s*:)\s*([\s\S]*)$/i);
+        const dirHtml = dirM
+          ? `<strong>${escapeHtml(dirM[1])}</strong> ${renderHtmlInline(dirM[2], ipaEnabled, monoCss)}`
+          : renderHtmlInline(block.directions, ipaEnabled, monoCss);
+        return `  <section class="p6-header">
+    <div class="p6-header-top">
+      <div class="p6-title">PART 7</div>
+      ${block.testLabel ? `<div class="p6-test-badge">${escapeHtml(block.testLabel)}</div>` : ''}
+    </div>
+    <div class="p6-directions">${dirHtml}</div>
+  </section>`;
+      }
+      case 'part7-cluster': {
+        const fmtRange = block.questionRange.replace(/\s*[-–—]\s*/g, '–');
+        return `  <div class="p7-cluster"><span class="p7-range">Questions ${escapeHtml(fmtRange)}</span> refer to the following ${escapeHtml(block.textType)}.</div>`;
+      }
+      case 'part7-passage': {
+        const tLow = block.textType.toLowerCase();
+        const isSms = /(text[\s-]*message|sms|mobile\s*message)/i.test(tLow);
+        const isChat = /(online\s*chat|chat\s*discussion|\bchat\b|instant\s*message)/i.test(tLow);
+        const isWeb = /(web\s*page|website|policy|homepage)/i.test(tLow) || Boolean(block.webUrl);
+        const isCoupon = /\bcoupon\b|\bvoucher\b/i.test(tLow);
+        const isInvite = /\binvitation\b/i.test(tLow);
+        const isReceipt = /\breceipt\b/i.test(tLow);
+        const leadInHtml =
+          block.showLeadIn && block.questionRange
+            ? `    <div class="p7-cluster"><span class="p7-range">Questions ${escapeHtml(block.questionRange.replace(/\s*[-–—]\s*/g, '–'))}</span> refer to the following ${escapeHtml(block.textType)}.</div>\n`
+            : '';
+
+        const renderNodesHtml = () =>
+          block.bodyNodes
+            .map((node) => {
+              if (node.kind === 'dual-header') {
+                return `<div class="p7-dual-header"><div>${node.leftLines.map((l) => `<div>${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`).join('')}</div><div>${node.rightLines.map((l) => `<div>${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`).join('')}</div></div>`;
+              }
+              if (node.kind === 'dual-box') {
+                return `<div class="p7-dual-box"><div>${node.leftLines.map((l) => `<div>${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`).join('')}</div><div>${node.rightLines.map((l) => `<div>${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`).join('')}</div></div>`;
+              }
+              if (node.kind === 'signature') {
+                return `<div class="p7-signature">${escapeHtml(node.name)}</div>`;
+              }
+              if (node.kind === 'divider') return '<hr />';
+              if (node.kind === 'list') {
+                return `<ul>${node.items.map((it) => `<li>${renderHtmlInline(it, ipaEnabled, monoCss)}</li>`).join('')}</ul>`;
+              }
+              if (node.kind === 'footnote') {
+                return `<div class="p7-footnote">${renderHtmlInline(node.text, ipaEnabled, monoCss)}</div>`;
+              }
+              if (node.kind === 'table') {
+                const thead =
+                  node.table.hasHeaderRow && node.table.headers.length > 0
+                    ? `<thead><tr>${node.table.headers.map((h) => `<th>${renderHtmlInline(h, ipaEnabled, monoCss)}</th>`).join('')}</tr></thead>`
+                    : '';
+                const tbody = node.table.rows
+                  .map(
+                    (row) =>
+                      `<tr>${row
+                        .filter((c) => !c.isMergedPlaceholder)
+                        .map((c) => {
+                          const attrs = `${c.rowSpan && c.rowSpan > 1 ? ` rowspan="${c.rowSpan}"` : ''}${c.colSpan && c.colSpan > 1 ? ` colspan="${c.colSpan}"` : ''}${c.isGroupHeader ? ' class="p7-grp"' : ''}`;
+                          return `<td${attrs}>${renderHtmlInline(c.text, ipaEnabled, monoCss)}</td>`;
+                        })
+                        .join('')}</tr>`
+                  )
+                  .join('');
+                return `<table class="p7-table">${thead}<tbody>${tbody}</tbody></table>`;
+              }
+              return `<p>${node.text.split('\n').map((l) => renderHtmlInline(l, ipaEnabled, monoCss)).join('<br />')}</p>`;
+            })
+            .join('\n');
+
+        let frameHtml = '';
+        if (isSms && block.messages && block.messages.length > 0) {
+          const cards = block.messages
+            .map((m) => {
+              const cls = m.speakerIndex === 1 ? 'right' : m.speakerIndex >= 2 ? 'third' : 'left';
+              return `<div class="p7-sms-row ${cls}"><div class="p7-sms-card"><div class="p7-sms-sender">${escapeHtml(m.sender)}${m.time ? ` (${escapeHtml(m.time)})` : ''}</div><div>${renderHtmlInline(m.text, ipaEnabled, monoCss)}</div></div></div>`;
+            })
+            .join('\n');
+          frameHtml = `<div class="p7-sms-bezel"><div class="p7-sms-screen">${block.docTitle ? `<div style="text-align:center;font-weight:700;">${renderHtmlInline(block.docTitle, ipaEnabled, monoCss)}</div>` : ''}${cards}</div></div>`;
+        } else if (isChat && block.messages && block.messages.length > 0) {
+          const items = block.messages
+            .map(
+              (m) =>
+                `<div class="p7-chat-msg"><strong>${escapeHtml(m.sender)}</strong>${m.time ? ` [${escapeHtml(m.time)}]` : ''}<div style="padding-left:6pt;">${renderHtmlInline(m.text, ipaEnabled, monoCss)}</div></div>`
+            )
+            .join('\n');
+          frameHtml = `<div class="p7-chat-win"><div class="p7-chat-bar">${escapeHtml(block.docTitle || 'Online Chat Discussion')}</div><div class="p7-chat-body">${items}</div></div>`;
+        } else {
+          const starsHtml = block.starRating
+            ? `<div class="p7-stars">${'★'.repeat(Math.floor(block.starRating.rating))}${'☆'.repeat(Math.max(0, block.starRating.max - Math.floor(block.starRating.rating)))}</div>`
+            : '';
+          const hdrHtml =
+            block.emailHeaders.length > 0
+              ? `<div class="p6-email-headers">${block.emailHeaders.map((h) => `<div class="p6-email-label">${escapeHtml(h.label)}</div><div>${renderHtmlInline(h.value, ipaEnabled, monoCss)}</div>`).join('')}</div>`
+              : '';
+          const headingParts = [
+            starsHtml,
+            block.docTitle ? `<div class="p7-doc-title">${renderHtmlInline(block.docTitle, ipaEnabled, monoCss)}</div>` : '',
+            block.docSubtitle ? `<div class="p7-doc-subtitle">${renderHtmlInline(block.docSubtitle, ipaEnabled, monoCss)}</div>` : '',
+            block.authorByline ? `<div class="p7-doc-byline">${renderHtmlInline(block.authorByline, ipaEnabled, monoCss)}</div>` : '',
+          ].join('');
+          const innerBody = `${hdrHtml}${headingParts}<div class="${block.twoColumn ? 'p7-two-col' : ''}">${renderNodesHtml()}</div>`;
+          if (isWeb) {
+            const menuHtml =
+              block.menuItems && block.menuItems.length > 0
+                ? `<div class="p7-menu-bar">${block.menuItems.map((m) => `<span class="${m.active ? 'p7-menu-active' : ''}">${escapeHtml(m.label)}</span>`).join('')}</div>`
+                : '';
+            frameHtml = `<div class="p7-browser"><div class="p7-browser-bar"><span>&#9664; &#9654; &#8635;</span><div class="p7-browser-url">${escapeHtml(block.webUrl || 'https://www.example.com')}</div></div>${menuHtml}<div style="padding:8.5pt 11pt;">${innerBody}</div></div>`;
+          } else {
+            const extraCls = isCoupon ? ' p7-coupon' : isInvite ? ' p7-invitation' : isReceipt ? ' p7-receipt' : '';
+            frameHtml = `<div class="p7-frame${extraCls}">${innerBody}</div>`;
+          }
+        }
+        return `  <section class="p7-passage-wrap">\n${leadInHtml}    ${frameHtml}\n  </section>`;
+      }
+      case 'part7-questions': {
+        const renderQCol = (colItems: typeof block.items) =>
+          colItems
+            .map(
+              (item) => `      <div class="p7-q-item">
+        <div class="p6-q-num">${escapeHtml(item.number)}.</div>
+        <div class="p6-q-opts">
+          <div class="p7-q-stem">${renderHtmlInline(item.stem, ipaEnabled, monoCss)}</div>
+          ${item.quotedSentence ? `<div class="p7-q-quote">${renderHtmlInline(item.quotedSentence, ipaEnabled, monoCss)}</div>` : ''}
+          ${item.options
+            .map(
+              (o) =>
+                `<div class="p6-opt-row"><div class="p6-opt-lbl">(${escapeHtml(o.label)})</div><div class="p6-opt-txt">${renderHtmlInline(o.text, ipaEnabled, monoCss)}</div></div>`
+            )
+            .join('\n          ')}
+        </div>
+      </div>`
+            )
+            .join('\n');
+        if (intlTpl === 'toeic-1012') {
+          return `  <section class="p7-questions p7-questions-vertical">\n${renderQCol(block.items)}\n  </section>`;
+        }
+        const splitIdx = Math.ceil(block.items.length / 2);
+        return `  <section class="p7-questions">
+    <div class="p7-q-col">
+${renderQCol(block.items.slice(0, splitIdx))}
+    </div>
+    <div class="p7-q-col">
+${renderQCol(block.items.slice(splitIdx))}
+    </div>
+  </section>`;
+      }
+      case 'part7-end':
+        return `  <section class="p7-end-banner">${escapeHtml(block.text)}</section>`;
       case 'pagebreak':
         return '  <div class="manual-page-break"></div>';
     }
@@ -3316,7 +3562,7 @@ ${renderColHtml(block.items.slice(splitIdx))}
   <title>${escapeHtml(config.bookTitle)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Cormorant+Garamond:wght@600;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Itim&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Mali:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Montserrat:wght@600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700&family=Patrick+Hand&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Cormorant+Garamond:wght@600;700&family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Itim&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Mali:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Montserrat:wght@600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700&family=Patrick+Hand&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <style>
 ${css}
   </style>
@@ -3749,28 +3995,26 @@ ${exAlign}${block.lines.map((l) => renderLatexInline(l, ipaEnabled)).join('\\\\\
           dim.widthMm -
           (isDuplex ? margins.inner + margins.outer : 40);
         const tblWidthRatio = (tblLayout?.tableWidthPct ?? 100) / 100;
-        const hasCustomCols =
+        const smart = computeSmartTableSizing(block.headers, block.rows);
+        const hasCustomCols = Boolean(
           tblLayout?.colWidthsPct &&
-          tblLayout.colWidthsPct.length === block.headers.length;
-        const colSpec = hasCustomCols
+            tblLayout.colWidthsPct.length === block.headers.length
+        );
+        const effectiveCols = hasCustomCols
           ? tblLayout!.colWidthsPct!
-              .map((w, cIdx) => {
-                const colMm = Math.max(
-                  12,
-                  Math.round((contentW * tblWidthRatio * (w / 100) - 4) * 10) / 10
-                );
-                const ca = tblLayout?.colAligns?.[cIdx];
-                if (ca === 'center') return `>{\\centering\\arraybackslash}p{${colMm}mm}`;
-                if (ca === 'right') return `>{\\raggedleft\\arraybackslash}p{${colMm}mm}`;
-                return `p{${colMm}mm}`;
-              })
-              .join(' ')
-          : block.headers
-              .map((_, cIdx) => {
-                const ca = tblLayout?.colAligns?.[cIdx];
-                return ca === 'center' ? 'c' : ca === 'right' ? 'r' : 'l';
-              })
-              .join(' ');
+          : smart.colWidthsPct;
+        const colSpec = effectiveCols
+          .map((w, cIdx) => {
+            const colMm = Math.max(
+              9,
+              Math.round((contentW * tblWidthRatio * (w / 100) - 3.5) * 10) / 10
+            );
+            const ca = tblLayout?.colAligns?.[cIdx] ?? smart.defaultAligns[cIdx];
+            if (ca === 'center') return `>{\\centering\\arraybackslash}p{${colMm}mm}`;
+            if (ca === 'right') return `>{\\raggedleft\\arraybackslash}p{${colMm}mm}`;
+            return `p{${colMm}mm}`;
+          })
+          .join(' ');
         const headerRow = block.headers.map((h) => renderLatexInline(h, ipaEnabled)).join(' & ') + ' \\\\';
         const dataRows = block.rows
           .map((r, rIdx) => {
@@ -3924,6 +4168,100 @@ ${renderLatexCol(block.items.slice(splitIdx))}
 \\end{minipage}`);
         break;
       }
+      case 'part7-header':
+        body.push(`\\noindent{\\Large\\bfseries\\color{PrimaryColor} PART 7}${
+          block.testLabel ? ` \\hfill \\textbf{${escapeLatex(block.testLabel)}}` : ''
+        }\\\\[4pt]
+\\noindent ${renderLatexInline(block.directions, ipaEnabled)}\\\\[4pt]
+\\hrule\\vspace{6pt}`);
+        break;
+      case 'part7-cluster':
+        body.push(
+          `\\noindent\\textbf{Questions ${escapeLatex(block.questionRange.replace(/\s*[-–—]\s*/g, '--'))} refer to the following ${escapeLatex(block.textType)}.}\\vspace{4pt}`
+        );
+        break;
+      case 'part7-passage': {
+        const innerLines: string[] = [];
+        if (block.webUrl) {
+          innerLines.push(`\\noindent{\\small\\texttt{${escapeLatex(block.webUrl)}}}\\\\[3pt]\\hrule\\vspace{4pt}`);
+        }
+        if (block.docTitle) {
+          innerLines.push(`\\begin{center}\\textbf{${renderLatexInline(block.docTitle, ipaEnabled)}}\\end{center}`);
+        }
+        if (block.emailHeaders.length > 0) {
+          innerLines.push(
+            `\\begin{tabular}{@{}l p{0.78\\textwidth}@{}}\n${block.emailHeaders
+              .map((h) => `\\textbf{${escapeLatex(h.label)}} & ${renderLatexInline(h.value, ipaEnabled)} \\\\`)
+              .join('\n')}\n\\end{tabular}\\\\[4pt]\\hrule\\vspace{5pt}`
+          );
+        }
+        if (block.messages && block.messages.length > 0) {
+          for (const m of block.messages) {
+            innerLines.push(
+              `\\noindent\\textbf{${escapeLatex(m.sender)}${m.time ? ` (${escapeLatex(m.time)})` : ''}:} ${renderLatexInline(m.text, ipaEnabled)}\\\\[4pt]`
+            );
+          }
+        }
+        for (const node of block.bodyNodes) {
+          if (node.kind === 'paragraph') {
+            innerLines.push(renderLatexInline(node.text, ipaEnabled) + '\n');
+          } else if (node.kind === 'list') {
+            innerLines.push(
+              `\\begin{itemize}\n${node.items.map((it) => `  \\item ${renderLatexInline(it, ipaEnabled)}`).join('\n')}\n\\end{itemize}`
+            );
+          } else if (node.kind === 'signature') {
+            innerLines.push(`\\textit{${escapeLatex(node.name)}}\\\\[4pt]`);
+          } else if (node.kind === 'footnote') {
+            innerLines.push(`{\\footnotesize\\textit{${renderLatexInline(node.text, ipaEnabled)}}}\\\\`);
+          } else if (node.kind === 'table') {
+            const cols = Math.max(1, node.table.headers.length || node.table.rows[0]?.length || 1);
+            const colSpec = Array(cols).fill('l').join(' | ');
+            const tRows: string[] = [];
+            if (node.table.hasHeaderRow && node.table.headers.length > 0) {
+              tRows.push(node.table.headers.map((h) => `\\textbf{${renderLatexInline(h, ipaEnabled)}}`).join(' & ') + ' \\\\ \\hline');
+            }
+            for (const r of node.table.rows) {
+              const vis = r.filter((c) => !c.isMergedPlaceholder);
+              if (vis.length === 1 && vis[0].isGroupHeader) {
+                tRows.push(`\\multicolumn{${cols}}{|l|}{\\textbf{${renderLatexInline(vis[0].text, ipaEnabled)}}} \\\\ \\hline`);
+              } else {
+                tRows.push(r.map((c) => (c.isMergedPlaceholder ? '' : renderLatexInline(c.text, ipaEnabled))).join(' & ') + ' \\\\ \\hline');
+              }
+            }
+            innerLines.push(`\\begin{tabular}{|${colSpec}|}\\hline\n${tRows.join('\n')}\n\\end{tabular}\\\\[4pt]`);
+          }
+        }
+        const leadInTex =
+          block.showLeadIn && block.questionRange
+            ? `\\noindent\\textbf{Questions ${escapeLatex(block.questionRange.replace(/\s*[-–—]\s*/g, '--'))} refer to the following ${escapeLatex(block.textType)}.}\n`
+            : '';
+        body.push(`${leadInTex}\\begin{tcolorbox}[arc=0pt,colback=white,colframe=black,boxrule=0.8pt]
+${innerLines.join('\n')}
+\\end{tcolorbox}`);
+        break;
+      }
+      case 'part7-questions': {
+        const splitIdx = Math.ceil(block.items.length / 2);
+        const renderLatexP7Col = (colItems: typeof block.items) =>
+          colItems
+            .map(
+              (item) => `\\noindent\\textbf{${escapeLatex(item.number)}.} ${renderLatexInline(item.stem, ipaEnabled)}\\\\[2pt]
+${item.quotedSentence ? `\\textit{${renderLatexInline(item.quotedSentence, ipaEnabled)}}\\\\[3pt]\n` : ''}${item.options
+                .map((o) => `(${escapeLatex(o.label)}) ${renderLatexInline(o.text, ipaEnabled)} \\\\`)
+                .join('\n')}\\\\[4pt]`
+            )
+            .join('\n');
+        body.push(`\\noindent\\begin{minipage}[t]{0.48\\textwidth}
+${renderLatexP7Col(block.items.slice(0, splitIdx))}
+\\end{minipage}\\hfill
+\\begin{minipage}[t]{0.48\\textwidth}
+${renderLatexP7Col(block.items.slice(splitIdx))}
+\\end{minipage}`);
+        break;
+      }
+      case 'part7-end':
+        body.push(`\\begin{center}\\textbf{${escapeLatex(block.text)}}\\end{center}`);
+        break;
       case 'pagebreak':
         body.push('\\clearpage');
         break;
@@ -4170,6 +4508,44 @@ export function generateStyledMarkdownExport(
         }
         out.push('[KEEP-TOGETHER-END]');
         break;
+      case 'part7-header':
+        out.push(`[PART7-HEADER] PART 7${block.testLabel ? ` — ${block.testLabel}` : ''}`);
+        out.push(`[PART7-DIRECTIONS] ${block.directions}`);
+        break;
+      case 'part7-cluster':
+        out.push(
+          `[PART7-CLUSTER] Questions ${block.questionRange.replace(/\s*[-–—]\s*/g, '–')} refer to the following ${block.textType}.`
+        );
+        break;
+      case 'part7-passage':
+        out.push('[KEEP-TOGETHER-START]');
+        if (block.showLeadIn && block.questionRange) {
+          out.push(
+            `[PART7-LEADIN] Questions ${block.questionRange.replace(/\s*[-–—]\s*/g, '–')} refer to the following ${block.textType}.`
+          );
+        }
+        out.push(`[PART7-PASSAGE-TYPE] ${block.textType}${block.twoColumn ? ' (2 columns)' : ''}`);
+        if (block.webUrl) out.push(`[PART7-WEB] ${block.webUrl}`);
+        if (block.docTitle) out.push(`[PART7-TITLE] ${block.docTitle}`);
+        for (const rawLine of block.rawBodyLines) {
+          if (rawLine.trim()) out.push(`[PART7-BODY] ${rawLine}`);
+        }
+        out.push('[KEEP-TOGETHER-END]');
+        break;
+      case 'part7-questions':
+        out.push('[KEEP-TOGETHER-START]');
+        for (const item of block.items) {
+          out.push(`[PART7-Q] ${item.number}. ${item.stem}`);
+          if (item.quotedSentence) out.push(`[PART7-QUOTE] ${item.quotedSentence}`);
+          for (const o of item.options) {
+            out.push(`[PART7-OPT] (${o.label}) ${o.text}`);
+          }
+        }
+        out.push('[KEEP-TOGETHER-END]');
+        break;
+      case 'part7-end':
+        out.push(`[PART7-END] ${block.text}`);
+        break;
       case 'pagebreak':
         out.push('[PAGE-BREAK]');
         break;
@@ -4402,15 +4778,38 @@ My design team is in the process of [blank:139] the plans for your living room. 
 
 ---
 
-## 3. CÚ PHÁP ĐỊNH DẠNG CHỮ NỘI TUYẾN (IN ĐẬM, IPA, MÃ LỆNH & ĐỔI MÀU)
-- **In đậm từ khóa hoặc số liệu**: Bọc bằng hai dấu sao \`**từ khóa**\`.
-- **Chỗ trống đánh số TOEIC Part 6**: Dùng \`[blank:139]\` hoặc \`[___139___]\` để vẽ đường gạch chân 66px có số \`139.\` căn giữa ngay bên dưới mà không làm lệch khoảng cách dòng.
+### 2.15. Đề thi TOEIC Part 7 chuẩn ETS 2026
+
+#### 2.15.1. Khối mở đầu & Cụm bài đọc (\`[Part 7]\`, \`[Cụm Part 7]\`)
+\`\`\`text
+[Part 7: TEST 01]
+
+[Cụm Part 7: 176-180 | Web page and e-mail]
+\`\`\`
+- \`[Part 7]\` hoặc \`[Part 7: TEST 01]\` tự sinh tiêu đề **PART 7** kèm đoạn hướng dẫn chuẩn ETS 2026.
+- \`[Cụm Part 7: 176-180 | Web page and e-mail]\` dùng cho cụm **Double / Triple Passage** để in dòng dẫn in đậm: \`Questions 176–180 refer to the following Web page and e-mail.\`
+
+#### 2.15.2. Khung văn bản thực tế (\`[Đoạn Part 7]\` — hỗ trợ 20+ loại văn bản)
+- **Single Passage (gộp sẵn phạm vi câu)**: \`[Đoạn Part 7: 147-148 | coupon]\` hoặc \`[Đoạn Part 7: 155-157 | article | 2cot]\` (thêm \`| 2cot\` để chia 2 cột báo chí).
+- **Secondary Passage (trong cụm Double/Triple)**: \`[Đoạn Part 7: e-mail]\`, \`[Đoạn Part 7: order form]\`, \`[Đoạn Part 7: online review]\`.
+- **20+ loại văn bản mô phỏng chuẩn ETS**: \`e-mail\`, \`memo\`, \`letter\`, \`text-message chain\` / \`text message\` (khung điện thoại SMS, hỗ trợ \`Tên (Giờ) | Nội dung\` hoặc 2 dòng), \`online chat discussion\` / \`chat\` (khung chat máy tính), \`article\` (hỗ trợ \`| 2cot\`), \`Web page\` / \`company Web page\` / \`policy\` (khung trình duyệt + \`[Web: ...]\` + \`[Menu: A | B* | C]\`), \`review\` / \`online review\` (hỗ trợ \`[Sao: 4/5]\`), \`coupon\` (viền nét đứt), \`invitation\` (khung đôi họa tiết góc), \`receipt\` (hóa đơn thu hẹp), \`invoice\` / \`order form\` / \`form\` / \`work order\` / \`report\`, \`calendar\` (gộp ô dọc bằng ký hiệu \`^\`), \`chart\` / \`price list\` / \`schedule\` (dòng tiêu đề nhóm \`| ==Tên nhóm== |\`), \`press release\`, \`contract\`, \`advertisement\`, \`notice\`.
+- **Thẻ phụ trợ bên trong đoạn**: \`[Tiêu đề: ...]\`, \`[Phụ đề: ...]\`, \`[Tác giả: By ...]\`, \`[Nhãn: *E-mail*]\`, \`[Web: https://...]\`, \`[Menu: Home | Courses* | Contact]\`, \`[Sao: 4/5]\`, \`[Chữ ký: Tên người ký]\`, \`[Đầu 2 cột] ... || ... [/Đầu 2 cột]\`, \`[Hộp đôi] ... || ... [/Hộp đôi]\`, ô tick \`[x]\` / \`[ ]\`, vị trí chèn câu \`[ins:1]\`–\`[ins:4]\` (hoặc \`— [1] —\`).
+
+#### 2.15.3. Khối câu hỏi Part 7 & Khung kết thúc (\`[Câu hỏi Part 7]\`, \`[Kết thúc Part 7]\`)
+- \`[Câu hỏi Part 7]\` hỗ trợ từ 2–5 câu hỏi, tự cân đối 2 cột (2→1+1, 3→2+1, 4→2+2, 5→3+2), căn chuẩn 3 trục ETS và tự nhận diện câu trích dẫn nằm riêng dòng trước \`(A)\` cho dạng chèn câu \`[1]–[4]\`.
+- \`[Kết thúc Part 7]\` (hoặc \`[Kết thúc đề]\`) in khung kết thúc chuẩn ETS: *"Stop! This is the end of the test..."*
+
+---
+
+## 3. CÚ PHÁP ĐỊNH DẠNG CHỮ NỘI TUYẾN (IN ĐẬM, IN NGHIÊNG, IPA, MÃ LỆNH & ĐỔI MÀU)
+- **In đậm & In nghiêng**: Bọc bằng \`**từ khóa**\` để in đậm, \`*chữ nghiêng*\` để in nghiêng.
+- **Chỗ trống đánh số TOEIC Part 6 & Vị trí chèn câu Part 7**: Dùng \`[blank:139]\` cho Part 6; dùng \`[ins:1]\`–\`[ins:4]\` hoặc \`— [1] —\` cho Part 7; dùng \`[x]\` / \`[ ]\` để hiển thị ô tick \`☑\` / \`☐\`.
 - **Phiên âm quốc tế (IPA)**: Tự động nhận diện phiên âm dạng \`/ˈeks.ə.saɪz/\` hoặc dùng \`[IPA: /ˈeks.ə.saɪz/]\` để render bằng font Noto Sans / Charis SIL không lỗi ô vuông.
 - **Mã lệnh / Công thức nội tuyến**: Bọc bằng dấu huyền \`\\\`code\\\`\` để hiển thị font JetBrains Mono.
 - **Đổi màu một cụm từ cụ thể**: Dùng thẻ \`[color:#1E3A5F]nội dung cần đổi màu[/color]\` (ví dụ: \`[color:#B91C1C]**cảnh báo quan trọng**[/color]\`).
 - **Đổi màu toàn bộ hệ thống & Chỉnh sửa trực tiếp**:
   1. Tại thanh cấu hình bên trái, chọn nhanh 1 trong 3 **Bộ màu chủ đạo** (Xanh Navy / Xanh Cổ Vịt / Xanh Rêu), **Phong cách font** (Học thuật / Hiện đại / Kỹ thuật) và **Mục đích sử dụng** (Màn hình / CMYK / Photocopy trắng đen).
-  2. Trên trang xem trước, nhấp trực tiếp vào bất kỳ chữ nào (Trang bìa, Running Header, Khối mở đầu, Hộp Tóm tắt, Chương, Đoạn văn, Ô bảng, Khung Part 6...) để sửa chữ và chọn màu ngay tại chỗ.
+  2. Trên trang xem trước, nhấp trực tiếp vào bất kỳ chữ nào (Trang bìa, Running Header, Khối mở đầu, Hộp Tóm tắt, Chương, Đoạn văn, Ô bảng, Khung Part 6 & Part 7...) để sửa chữ và chọn màu ngay tại chỗ.
 
 ---
 
@@ -4473,6 +4872,60 @@ Ali Chaleby
 (B) ours
 (C) his
 (D) me
+\`\`\`
+
+### 4.3. Mẫu đề thi TOEIC Part 7 chuẩn ETS 2026
+\`\`\`text
+[Part 7: TEST 01]
+
+[Đoạn Part 7: 147-148 | text-message chain]
+[Tiêu đề: Tuesday, March 18]
+Kenji Sato (9:12 A.M.) | Hi Priya, have the brochures arrived at reception yet?
+Priya Nair (9:15 A.M.) | Yes—two boxes came in ten minutes ago.
+
+[Câu hỏi Part 7]
+147. Where are the brochures currently located?
+(A) In the main warehouse
+(B) At the reception area
+(C) Inside a delivery van
+(D) In the accounting office
+
+148. When did the boxes arrive?
+(A) At 9:05 A.M.
+(B) At 9:12 A.M.
+(C) At 9:15 A.M.
+(D) At 9:30 A.M.
+
+[Cụm Part 7: 176-180 | Web page and e-mail]
+
+[Đoạn Part 7: Web page]
+[Web: https://www.verdanthostels.com/groups]
+[Menu: Rooms | Group Bookings* | Contact]
+[Tiêu đề: Verdant Group Packages]
+
+| Package | Capacity | Nightly Rate |
+|---|---|---|
+| Team Twelve | Up to 12 guests | $390 |
+
+[Đoạn Part 7: e-mail]
+[Nhãn: *E-mail*]
+To: Group Desk <groups@verdanthostels.com>
+From: Kenji Takahashi <ktakahashi@pacificdesign.edu>
+Date: August 19
+Subject: Reservation Inquiry
+
+Dear Verdant Group Desk,
+We would like to book one **Team Twelve** package for three nights.
+[Chữ ký: Kenji Takahashi]
+
+[Câu hỏi Part 7]
+176. What package does Mr. Takahashi request?
+(A) Academic Six
+(B) Team Twelve
+(C) Faculty Suite
+(D) Solo Studio
+
+[Kết thúc Part 7]
 \`\`\`
 `;
 }

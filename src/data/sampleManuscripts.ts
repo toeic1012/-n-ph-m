@@ -516,3 +516,231 @@ David Morales
 (D) On May 22`,
 };
 
+export const TOEIC_PART7_SAMPLE: SampleManuscriptPreset = {
+  type: 'Giáo trình',
+  seriesTitle: 'ETS 2026 PRACTICE TESTS',
+  seriesSubline: 'READING COMPREHENSION · PART 7',
+  brandName: 'TOEIC® READING STUDIO',
+  bookTitle: 'TOEIC Part 7 — Reading Comprehension (ETS 2026)',
+  subtitle: 'Bộ đề mẫu chuẩn Single, Double & Triple Passages · 20+ Định dạng văn bản thực tế',
+  author: 'Biên soạn chuẩn định dạng ETS 2026',
+  publishDate: 'Xuất bản 2026',
+  publisher: 'Ấn Bản Studio · Khổ A4',
+  content: `[Part 7: TEST 01]
+
+[Đoạn Part 7: 147-148 | coupon]
+[Tiêu đề: HARBORVIEW ROASTERY & BAKERY]
+[Phụ đề: 25% OFF ANY SPECIALTY COFFEE & PASTRY COMBO]
+
+Present this coupon at any Harborview Roastery location before **July 31** to enjoy 25% off your morning combo purchase. Valid Monday through Friday between 6:30 A.M. and 11:00 A.M.
+
+*Limit one coupon per customer per visit. Cannot be combined with loyalty rewards or seasonal promotions.*
+
+[Câu hỏi Part 7]
+147. What is offered by the coupon?
+(A) A free pastry with every coffee purchase
+(B) A discount on a combined coffee and pastry order
+(C) A complimentary upgrade to a large beverage
+(D) Reduced prices on weekend brunch platters
+
+148. When can the coupon be used?
+(A) On Saturday mornings
+(B) During weekday mornings
+(C) Any evening before July 31
+(D) Only on a customer's first visit
+
+[Đoạn Part 7: 149-150 | text-message chain]
+[Tiêu đề: Wednesday, October 15]
+Nadia Brooks (10:04 A.M.) | Hi Owen, did the technician finish calibrating the sound system in Auditorium A?
+Owen Park (10:07 A.M.) | Almost—he found a loose cable near the podium and went to the supply room for a replacement.
+Nadia Brooks (10:09 A.M.) | Thanks for the update. Our keynote speaker, Dr. Lin, arrives at 10:45 A.M. for a quick microphone check.
+Owen Park (10:11 A.M.) | No problem. Everything will be ready by 10:30 A.M. I will text you once we run the final test.
+
+[Câu hỏi Part 7]
+149. What caused a slight delay in Auditorium A?
+(A) The keynote speaker arrived late.
+(B) A damaged cable needed to be replaced.
+(C) The supply room was temporarily locked.
+(D) The wrong microphones were delivered.
+
+150. At 10:11 A.M., what does Mr. Park mean when he writes, "No problem"?
+(A) He can greet Dr. Lin at the entrance.
+(B) He has already completed the microphone test.
+(C) The sound system will be ready before Dr. Lin arrives.
+(D) Another auditorium is available for the lecture.
+
+[Ngắt trang]
+
+[Đoạn Part 7: 155-157 | article | 2cot]
+[Tiêu đề: Westbridge Rail Introduces Quiet Commuter Cars]
+[Phụ đề: New policy aims to improve passenger comfort on peak-hour express routes]
+[Tác giả: By Samuel Ortega]
+
+WESTBRIDGE — Starting Monday, November 3, Westbridge Regional Rail will designate the rear carriage of every morning and evening express train as a **Quiet Zone**. [ins:1] Inside these marked carriages, passengers are asked to silence mobile devices, refrain from phone calls, and keep conversations brief and quiet.
+
+"Many of our daily riders spend forty minutes each way reading reports or preparing for meetings," said Transit Director Fiona Caldwell. [ins:2] "Creating a calm cabin environment was the top request in our annual commuter survey." Conductors will distribute informational bookmarks throughout the first week to help travelers adapt smoothly. [ins:3] If ridership feedback remains positive during the three-month trial, the authority plans to expand Quiet Zones to weekend intercity services next spring. [ins:4]
+
+[Câu hỏi Part 7]
+155. What is the main subject of the article?
+(A) An increase in express train ticket prices
+(B) The launch of designated quiet train carriages
+(C) The renovation of Westbridge Central Station
+(D) A reduction in weekend intercity train routes
+
+156. How did Westbridge Rail learn that passengers wanted Quiet Zones?
+(A) Through an annual rider survey
+(B) From suggestions submitted by conductors
+(C) During a public town-hall meeting
+(D) By monitoring social media comments
+
+157. In which of the positions marked [1], [2], [3], and [4] does the following sentence best belong?
+"Passengers who wish to take calls may sit in any of the other four carriages."
+(A) [1]
+(B) [2]
+(C) [3]
+(D) [4]
+
+[Ngắt trang]
+
+[Cụm Part 7: 176-180 | Web page and e-mail]
+
+[Đoạn Part 7: Web page]
+[Web: https://www.verdanthostels.com/groups]
+[Menu: Rooms | Group Bookings* | Dining | Tours | Contact]
+[Tiêu đề: Verdant City Hostel — Group Packages]
+[Phụ đề: Affordable, modern stays for university clubs and conference teams]
+
+| Package Tier | Capacity | Nightly Rate | Included Amenities |
+|---|---|---|---|
+| ==Standard Dormitory Options== |
+| Academic Six | Up to 6 guests | $210 | Breakfast, Wi-Fi, Lockers |
+| Team Twelve | Up to 12 guests | $390 | Breakfast, Wi-Fi, Meeting Lounge |
+| ==Private Studio Options== |
+| Faculty Suite | Up to 4 guests | $280 | Breakfast, Private Bath, Work Desk |
+
+*All group reservations of three or more nights receive a complimentary guided walking tour of the historic district.
+
+[Đoạn Part 7: e-mail]
+[Nhãn: *E-mail*]
+To: Group Desk <groups@verdanthostels.com>
+From: Kenji Takahashi <ktakahashi@pacificdesign.edu>
+Date: August 19
+Subject: Reservation Inquiry — Architecture Field Trip
+
+Dear Verdant Group Desk,
+
+I am organizing a three-night study trip for ten architecture students and two faculty advisors from September 18 to September 21. We would like to book one **Team Twelve** package for the students and one **Faculty Suite** for the advisors.
+
+Could we also schedule our complimentary walking tour for the afternoon of September 19? We plan to visit the municipal museum in the morning and return by 1:30 P.M.
+
+Sincerely,
+[Chữ ký: Kenji Takahashi]
+Kenji Takahashi
+Department Coordinator, Pacific Design Institute
+
+[Câu hỏi Part 7]
+176. What is included in the Team Twelve package but NOT in the Academic Six package?
+(A) Daily breakfast
+(B) Wireless Internet access
+(C) Access to a meeting lounge
+(D) A private bathroom
+
+177. Why does Mr. Takahashi qualify for a free guided walking tour?
+(A) He is traveling with university faculty.
+(B) His group is staying for at least three nights.
+(C) He booked more than one month in advance.
+(D) His department has stayed at the hostel before.
+
+178. What is the nightly accommodation cost for Mr. Takahashi's entire group?
+(A) $390
+(B) $490
+(C) $600
+(D) $670
+
+179. How many people in total are attending the field trip?
+(A) 10
+(B) 12
+(C) 14
+(D) 16
+
+180. When does Mr. Takahashi want the walking tour to take place?
+(A) On the evening of September 18
+(B) On the morning of September 19
+(C) On the afternoon of September 19
+(D) On September 21 before departure
+
+[Ngắt trang]
+
+[Cụm Part 7: 186-190 | calendar, order form, and online review]
+
+[Đoạn Part 7: calendar]
+[Tiêu đề: Meadowbrook Print Studio — Production Schedule (June 9–12)]
+
+| Time | Mon, June 9 | Tue, June 10 | Wed, June 11 | Thu, June 12 |
+|---|---|---|---|---|
+| 9:00 A.M. | Press Setup | Brochure Run #410 | Catalog Proofing | Express Flyers |
+| 10:00 A.M. | ^ | ^ | Equipment Check | Poster Binding |
+| 1:00 P.M. | Business Cards | Packaging Labels | Client Pickup | Delivery Dispatch |
+
+[Đoạn Part 7: order form]
+[Đầu 2 cột]
+**Meadowbrook Print Studio**
+780 Millbrook Road, Suite 4
+||\n**Order #MP-410**
+Submitted: June 6
+[/Đầu 2 cột]
+
+**Delivery Method:** [x] Studio Pickup   [ ] Local Courier
+
+| Product Description | Quantity | Price |
+|---|---|---|
+| Tri-fold Color Brochures (Matte) | 1,000 | $240.00 |
+| Custom Die-Cut Stickers | 500 | $75.00 |
+| Subtotal | | $315.00 |
+| Rush Processing Fee | | $35.00 |
+| **TOTAL** | | **$350.00** |
+
+[Đoạn Part 7: online review]
+[Web: https://www.localprintreviews.com/meadowbrook]
+[Sao: 4/5]
+[Tiêu đề: Crisp color quality, slightly busy pickup counter]
+
+We placed a rush order for tri-fold brochures and stickers ahead of our community art fair. The print colors came out vibrant and sharp, and everything was ready on Wednesday afternoon as promised. My only minor complaint is that the pickup desk had a fifteen-minute wait because only one staff member was on duty.
+
+*— Reviewed by Hannah Cho on June 14*
+
+[Câu hỏi Part 7]
+186. According to the production schedule, how long is Brochure Run #410 scheduled to run?
+(A) One hour
+(B) Two hours
+(C) Three hours
+(D) Four hours
+
+187. On what day were Ms. Cho's brochures printed?
+(A) June 6
+(B) June 9
+(C) June 10
+(D) June 11
+
+188. How did Ms. Cho obtain her completed order?
+(A) By local courier delivery
+(B) By picking it up at the studio
+(C) By postal express mail
+(D) Through a coworker on Thursday
+
+189. How much extra did Ms. Cho pay for expedited processing?
+(A) $35.00
+(B) $75.00
+(C) $240.00
+(D) $350.00
+
+190. What aspect of Meadowbrook Print Studio did Ms. Cho criticize?
+(A) The faded brochure colors
+(B) A delay in the printing deadline
+(C) A brief wait at the pickup counter
+(D) An incorrect sticker quantity
+
+[Kết thúc Part 7]`,
+};
+
+

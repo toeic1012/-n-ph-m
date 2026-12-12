@@ -13,6 +13,7 @@ import {
   SAMPLE_MANUSCRIPTS,
   TOEIC_1012_FULL_SAMPLE,
   TOEIC_PART6_SAMPLE,
+  TOEIC_PART7_SAMPLE,
 } from './data/sampleManuscripts';
 import { parseManuscript, replaceManuscriptLines } from './engine/manuscriptParser';
 import { paginateManuscript } from './engine/paginator';
@@ -176,6 +177,25 @@ export default function App() {
       author: TOEIC_PART6_SAMPLE.author,
       publishDate: TOEIC_PART6_SAMPLE.publishDate,
       publisher: TOEIC_PART6_SAMPLE.publisher,
+      showCoverPage: false,
+      tableLayouts: {},
+    }));
+    setActiveTab('studio');
+    setMobilePane('preview');
+  };
+
+  const handleLoadPart7Sample = () => {
+    setManuscript(TOEIC_PART7_SAMPLE.content);
+    setConfig((prev) => ({
+      ...prev,
+      seriesTitle: TOEIC_PART7_SAMPLE.seriesTitle,
+      seriesSubline: TOEIC_PART7_SAMPLE.seriesSubline,
+      brandName: TOEIC_PART7_SAMPLE.brandName,
+      bookTitle: TOEIC_PART7_SAMPLE.bookTitle,
+      subtitle: TOEIC_PART7_SAMPLE.subtitle,
+      author: TOEIC_PART7_SAMPLE.author,
+      publishDate: TOEIC_PART7_SAMPLE.publishDate,
+      publisher: TOEIC_PART7_SAMPLE.publisher,
       showCoverPage: false,
       tableLayouts: {},
     }));
@@ -441,6 +461,7 @@ export default function App() {
                 onChange={setConfig}
                 onLoadSample={handleLoadSample}
                 onLoadPart6Sample={handleLoadPart6Sample}
+                onLoadPart7Sample={handleLoadPart7Sample}
                 onLoadToeic1012Sample={handleLoadToeic1012Sample}
                 onUploadFile={handleUploadFile}
                 onOpenTemplatesTab={() => setActiveTab('templates')}
@@ -470,6 +491,10 @@ export default function App() {
                   }}
                   onLoadPart6Sample={() => {
                     handleLoadPart6Sample();
+                    setConfigDrawerOpen(false);
+                  }}
+                  onLoadPart7Sample={() => {
+                    handleLoadPart7Sample();
                     setConfigDrawerOpen(false);
                   }}
                   onLoadToeic1012Sample={() => {

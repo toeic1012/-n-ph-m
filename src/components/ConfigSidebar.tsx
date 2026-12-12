@@ -41,6 +41,7 @@ interface ConfigSidebarProps {
   onChange: (next: BookConfig) => void;
   onLoadSample: (type: PublicationType) => void;
   onLoadPart6Sample?: () => void;
+  onLoadPart7Sample?: () => void;
   onLoadToeic1012Sample?: () => void;
   onUploadFile: (text: string, filename: string) => void;
   onOpenTemplatesTab?: () => void;
@@ -69,6 +70,7 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
   onChange,
   onLoadSample,
   onLoadPart6Sample,
+  onLoadPart7Sample,
   onLoadToeic1012Sample,
   onUploadFile,
   onOpenTemplatesTab,
@@ -237,7 +239,7 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
             </button>
           </div>
         </div>
-        {(onLoadToeic1012Sample || onLoadPart6Sample) && (
+        {(onLoadToeic1012Sample || onLoadPart6Sample || onLoadPart7Sample) && (
           <div className="mt-2.5 flex flex-col gap-1.5">
             {onLoadToeic1012Sample && (
               <button
@@ -259,6 +261,17 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#1E3A5F]" />
                 Nạp mẫu đề TOEIC Part 6 (ETS 2026)
+              </button>
+            )}
+            {onLoadPart7Sample && (
+              <button
+                type="button"
+                onClick={onLoadPart7Sample}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#1E3A5F] bg-blue-50/70 hover:bg-blue-100/80 border border-blue-200 rounded-md transition-colors cursor-pointer"
+                title="Nạp đề mẫu TOEIC Part 7 chuẩn ETS 2026 (Single, Double & Triple Passages: Coupon, SMS, Bài báo 2 cột, Web, E-mail, Lịch gộp ô, Hóa đơn, Đánh giá sao)"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#1E3A5F]" />
+                Nạp mẫu đề TOEIC Part 7 (ETS 2026)
               </button>
             )}
           </div>
@@ -1293,6 +1306,102 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
             />
             <span>Kèm trang bìa ở trang đầu tiên</span>
           </label>
+
+          {/* Số trang bắt đầu của giáo trình */}
+          <div className="p-2.5 bg-zinc-50 border border-zinc-200 rounded-lg space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="sidebar-page-start"
+                className="text-xs font-semibold text-zinc-800"
+              >
+                Số trang bắt đầu
+              </label>
+              <div className="flex items-center gap-1">
+                <div className="inline-flex items-center bg-white border border-zinc-200 rounded-md overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        pageNumberStart: Math.max(1, (config.pageNumberStart ?? 1) - 1),
+                      })
+                    }
+                    disabled={(config.pageNumberStart ?? 1) <= 1}
+                    className="px-2 py-1 text-xs font-bold text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 cursor-pointer"
+                    title="Giảm 1"
+                  >
+                    −
+                  </button>
+                  <input
+                    id="sidebar-page-start"
+                    type="number"
+                    min={0}
+                    max={9999}
+                    value={config.pageNumberStart ?? 1}
+                    onChange={(e) => {
+                      const raw = parseInt(e.target.value, 10);
+                      if (!Number.isNaN(raw)) {
+                        onChange({
+                          ...config,
+                          pageNumberStart: Math.max(0, Math.min(9999, raw)),
+                        });
+                      }
+                    }}
+                    className="w-14 px-1.5 py-1 text-xs font-mono tabular-nums font-semibold text-center text-zinc-900 bg-white border-x border-zinc-200 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        pageNumberStart: Math.min(9999, (config.pageNumberStart ?? 1) + 1),
+                      })
+                    }
+                    className="px-2 py-1 text-xs font-bold text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+                    title="Tăng 1"
+                  >
+                    +
+                  </button>
+                </div>
+                {(config.pageNumberStart ?? 1) !== 1 && (
+                  <button
+                    type="button"
+                    onClick={() => onChange({ ...config, pageNumberStart: 1 })}
+                    className="px-1.5 py-1 text-[10px] font-medium text-[#1E3A5F] bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded cursor-pointer"
+                    title="Đặt lại số trang bắt đầu về 1"
+                  >
+                    Về 1
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="text-[11px] text-zinc-500 leading-snug">
+              Trang nội dung đầu tiên đánh số{' '}
+              <span className="font-mono font-semibold text-zinc-800">
+                {config.pageNumberStart ?? 1}
+              </span>
+              , tiếp theo{' '}
+              <span className="font-mono font-semibold text-zinc-800">
+                {(config.pageNumberStart ?? 1) + 1}
+              </span>
+              ,{' '}
+              <span className="font-mono font-semibold text-zinc-800">
+                {(config.pageNumberStart ?? 1) + 2}
+              </span>
+              …
+            </p>
+            <label className="flex items-center gap-2 text-[11px] text-zinc-700 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={config.chapterOpenerPageNumber}
+                onChange={(e) =>
+                  onChange({ ...config, chapterOpenerPageNumber: e.target.checked })
+                }
+                className="rounded border-zinc-300 text-[#1E3A5F]"
+              />
+              <span>Hiện số trang ở trang mở đầu chương</span>
+            </label>
+          </div>
 
           <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-100 rounded-lg">
             <button

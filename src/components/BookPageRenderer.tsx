@@ -20,14 +20,24 @@ import {
 } from '../data/presets';
 import { renderInlineReact } from '../engine/inlineFormatting';
 import { alignmentToTag } from '../engine/manuscriptParser';
+import { computeSmartTableSizing, SmartTableSizing } from '../engine/tableSizing';
 import {
   BookConfig,
+  InternationalTemplateId,
   PageDimensionsMm,
   PaginatedPage,
   RenderedFragment,
   TableLayoutOverride,
   TextAlignment,
 } from '../types/typesetting';
+import {
+  Part7ClusterView,
+  Part7EndView,
+  Part7HeaderView,
+  Part7PassageView,
+  Part7QuestionsView,
+  Part7RenderContext,
+} from './Part7Renderer';
 
 interface BookPageRendererProps {
   page: PaginatedPage;
@@ -315,22 +325,37 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
   const resolveTableLayout = (
     tableKey: string,
-    colCount: number
+    colCount: number,
+    headers?: string[],
+    rows?: string[][]
   ): {
     tableWidthPct: number;
     colWidthsPct: number[];
     rowHeightsMm: Record<number, number>;
     colAligns: Record<number, 'left' | 'center' | 'right'>;
     hasCustom: boolean;
+    hasCustomCols: boolean;
+    smart: SmartTableSizing;
   } => {
     const raw = draftTableLayouts[tableKey] ?? config.tableLayouts?.[tableKey];
     const safeCols = Math.max(1, colCount);
+    const smart: SmartTableSizing =
+      headers && headers.length === safeCols
+        ? computeSmartTableSizing(headers, rows ?? [])
+        : {
+            colWidthsPct: Array(safeCols).fill(100 / safeCols),
+            roles: Array(safeCols).fill('generic'),
+            defaultAligns: Array(safeCols).fill('left'),
+            noWrapCols: Array(safeCols).fill(false),
+            softWrapCols: Array(safeCols).fill(false),
+          };
+    const hasCustomCols = Boolean(raw?.colWidthsPct && raw.colWidthsPct.length === safeCols);
     let colWidthsPct: number[];
-    if (raw?.colWidthsPct && raw.colWidthsPct.length === safeCols) {
+    if (hasCustomCols && raw?.colWidthsPct) {
       const sum = raw.colWidthsPct.reduce((a, b) => a + b, 0) || 100;
       colWidthsPct = raw.colWidthsPct.map((w) => (w / sum) * 100);
     } else {
-      colWidthsPct = Array(safeCols).fill(100 / safeCols);
+      colWidthsPct = smart.colWidthsPct;
     }
     const tableWidthPct = Math.min(100, Math.max(45, raw?.tableWidthPct ?? 100));
     const rowHeightsMm = raw?.rowHeightsMm ?? {};
@@ -342,7 +367,15 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
           (raw.rowHeightsMm && Object.keys(raw.rowHeightsMm).length > 0) ||
           (raw.colAligns && Object.keys(raw.colAligns).length > 0))
     );
-    return { tableWidthPct, colWidthsPct, rowHeightsMm, colAligns, hasCustom };
+    return {
+      tableWidthPct,
+      colWidthsPct,
+      rowHeightsMm,
+      colAligns,
+      hasCustom,
+      hasCustomCols,
+      smart,
+    };
   };
 
   const commitTableLayout = (tableKey: string, nextLayout: TableLayoutOverride | null) => {
@@ -360,7 +393,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
     e: React.PointerEvent<HTMLDivElement>,
     tableKey: string,
     colIdx: number,
-    colCount: number
+    colCount: number,
+    headers?: string[],
+    rows?: string[][]
   ) => {
     if (!canEdit || e.button !== 0) return;
     e.preventDefault();
@@ -370,7 +405,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
     const startX = e.clientX;
     const tablePxWidth = Math.max(80, tableEl.getBoundingClientRect().width);
-    const initial = resolveTableLayout(tableKey, colCount);
+    const initial = resolveTableLayout(tableKey, colCount, headers, rows);
     const startCols = [...initial.colWidthsPct];
     let latestLayout: TableLayoutOverride = {
       tableWidthPct: initial.tableWidthPct,
@@ -384,7 +419,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
       const deltaPct = (deltaPx / tablePxWidth) * 100;
       const nextCols = [...startCols];
       const pairSum = startCols[colIdx] + startCols[colIdx + 1];
-      const minCol = Math.min(8, pairSum / 2);
+      const minCol = Math.min(5, pairSum / 2);
       const nextLeft = Math.min(pairSum - minCol, Math.max(minCol, startCols[colIdx] + deltaPct));
       const nextRight = pairSum - nextLeft;
       nextCols[colIdx] = Math.round(nextLeft * 10) / 10;
@@ -424,7 +459,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
   const beginTableWidthResize = (
     e: React.PointerEvent<HTMLDivElement>,
     tableKey: string,
-    colCount: number
+    colCount: number,
+    headers?: string[],
+    rows?: string[][]
   ) => {
     if (!canEdit || e.button !== 0) return;
     e.preventDefault();
@@ -435,11 +472,11 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
     const startX = e.clientX;
     const containerPxWidth = Math.max(120, wrapEl.getBoundingClientRect().width);
-    const initial = resolveTableLayout(tableKey, colCount);
+    const initial = resolveTableLayout(tableKey, colCount, headers, rows);
     const startWidthPct = initial.tableWidthPct;
     let latestLayout: TableLayoutOverride = {
       tableWidthPct: startWidthPct,
-      colWidthsPct: initial.colWidthsPct,
+      colWidthsPct: initial.hasCustomCols ? initial.colWidthsPct : undefined,
       rowHeightsMm: initial.rowHeightsMm,
       colAligns: initial.colAligns,
     };
@@ -483,7 +520,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
     e: React.PointerEvent<HTMLDivElement>,
     tableKey: string,
     rowKey: number,
-    colCount: number
+    colCount: number,
+    headers?: string[],
+    rows?: string[][]
   ) => {
     if (!canEdit || e.button !== 0) return;
     e.preventDefault();
@@ -493,10 +532,10 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
     const startY = e.clientY;
     const startHeightMm = trEl.getBoundingClientRect().height / (MM_TO_PX * effectiveScale);
-    const initial = resolveTableLayout(tableKey, colCount);
+    const initial = resolveTableLayout(tableKey, colCount, headers, rows);
     let latestLayout: TableLayoutOverride = {
       tableWidthPct: initial.tableWidthPct,
-      colWidthsPct: initial.colWidthsPct,
+      colWidthsPct: initial.hasCustomCols ? initial.colWidthsPct : undefined,
       rowHeightsMm: { ...initial.rowHeightsMm },
       colAligns: initial.colAligns,
     };
@@ -9267,7 +9306,12 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         const key = `${frag.block.id}-${idx}`;
         const tableKey = frag.block.autoNumber;
         const colCount = Math.max(1, frag.block.headers.length);
-        const layout = resolveTableLayout(tableKey, colCount);
+        const layout = resolveTableLayout(
+          tableKey,
+          colCount,
+          frag.block.headers,
+          frag.block.rows
+        );
         const isTableHovered = canEdit && hoveredTableKey === tableKey;
         const activeHud = dragHud?.tableKey === tableKey ? dragHud.label : null;
 
@@ -9641,7 +9685,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               <table
                 style={{
                   width: `${layout.tableWidthPct}%`,
-                  tableLayout: 'fixed',
+                  tableLayout: layout.hasCustomCols ? 'fixed' : 'auto',
                   borderCollapse: isFramedSeparateTable ? 'separate' : 'collapse',
                   borderSpacing: isFramedSeparateTable ? 0 : undefined,
                   fontFamily: pairing.bodyCss,
@@ -9796,7 +9840,14 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                     {frag.block.headers.map((h, hIdx) => {
                       const isLastCol = hIdx === colCount - 1;
                       const colAlign =
-                        tpl === 'russia' ? 'center' : layout.colAligns[hIdx] ?? 'left';
+                        tpl === 'russia'
+                          ? 'center'
+                          : layout.colAligns[hIdx] ?? layout.smart.defaultAligns[hIdx] ?? 'left';
+                      const isCompactRole =
+                        layout.smart.roles[hIdx] === 'stt' || layout.smart.roles[hIdx] === 'pos';
+                      const thNoWrap =
+                        !layout.hasCustomCols &&
+                        (isCompactRole || layout.smart.noWrapCols[hIdx]);
                       const thBg =
                         tpl === 'us-academic'
                           ? isBwPhotocopy
@@ -10122,22 +10173,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                             padding:
                               tpl === 'th-comic-green'
                                 ? `${4 * effectiveScale}px ${6 * effectiveScale}px`
-                                : tpl === 'us-academic' ||
-                                  tpl === 'swiss-grid' ||
-                                  tpl === 'uk-editorial' ||
-                                  tpl === 'th-shortnote' ||
-                                  tpl === 'canada' ||
-                                  tpl === 'denmark' ||
-                                  tpl === 'brazil' ||
-                                  tpl === 'uk' ||
-                                  tpl === 'france' ||
-                                  tpl === 'sweden' ||
-                                  tpl === 'italy' ||
-                                  tpl === 'spain' ||
-                                  tpl === 'australia' ||
-                                  tpl === 'taiwan'
-                                ? `${mm(1.9)} ${mm(2.2)}`
-                                : `${mm(1.3)} ${mm(1.5)}`,
+                                : `${6 * effectiveScale}px ${10 * effectiveScale}px`,
                             height: headerHeightMm ? mm(headerHeightMm) : undefined,
                             fontFamily: tpl === 'th-comic-green' ? pairing.headingCss : undefined,
                             fontWeight: tpl === 'swiss-grid' || tpl === 'th-cheatsheet' ? 800 : 700,
@@ -10156,9 +10192,10 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                             fontVariant: tpl === 'russia' ? 'small-caps' : undefined,
                             color: tpl === 'thailand' ? '#1E293B' : thTextCol,
                             textAlign: colAlign,
-                            verticalAlign: 'top',
-                            overflowWrap: 'anywhere',
-                            wordBreak: 'break-word',
+                            verticalAlign: 'middle',
+                            whiteSpace: thNoWrap ? 'nowrap' : 'normal',
+                            overflowWrap: thNoWrap ? 'normal' : 'break-word',
+                            wordBreak: 'normal',
                             borderTopLeftRadius:
                               framedInnerRadius && hIdx === 0 ? framedInnerRadius : undefined,
                             borderTopRightRadius:
@@ -10202,8 +10239,21 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                             <div
                               onPointerDown={(e) =>
                                 isLastCol
-                                  ? beginTableWidthResize(e, tableKey, colCount)
-                                  : beginColumnResize(e, tableKey, hIdx, colCount)
+                                  ? beginTableWidthResize(
+                                      e,
+                                      tableKey,
+                                      colCount,
+                                      frag.block.headers,
+                                      frag.block.rows
+                                    )
+                                  : beginColumnResize(
+                                      e,
+                                      tableKey,
+                                      hIdx,
+                                      colCount,
+                                      frag.block.headers,
+                                      frag.block.rows
+                                    )
                               }
                               onClick={(e) => e.stopPropagation()}
                               title={
@@ -10227,7 +10277,14 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                           {canEdit && (
                             <div
                               onPointerDown={(e) =>
-                                beginRowResize(e, tableKey, -1, colCount)
+                                beginRowResize(
+                                  e,
+                                  tableKey,
+                                  -1,
+                                  colCount,
+                                  frag.block.headers,
+                                  frag.block.rows
+                                )
                               }
                               onClick={(e) => e.stopPropagation()}
                               title="Kéo để chỉnh chiều cao hàng tiêu đề"
@@ -10455,22 +10512,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                                 padding:
                                   tpl === 'th-comic-green'
                                     ? `${4 * effectiveScale}px ${6 * effectiveScale}px`
-                                    : tpl === 'us-academic' ||
-                                      tpl === 'swiss-grid' ||
-                                      tpl === 'uk-editorial' ||
-                                      tpl === 'th-shortnote' ||
-                                      tpl === 'canada' ||
-                                      tpl === 'denmark' ||
-                                      tpl === 'brazil' ||
-                                      tpl === 'uk' ||
-                                      tpl === 'france' ||
-                                      tpl === 'sweden' ||
-                                      tpl === 'italy' ||
-                                      tpl === 'spain' ||
-                                      tpl === 'australia' ||
-                                      tpl === 'taiwan'
-                                    ? `${mm(1.7)} ${mm(2.2)}`
-                                    : `${mm(1.1)} ${mm(1.5)}`,
+                                    : `${6 * effectiveScale}px ${10 * effectiveScale}px`,
                                 height: customRowH ? mm(customRowH) : undefined,
                                 color:
                                   tpl === 'th-shortnote' && cIdx === 0
@@ -10484,10 +10526,20 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                                   (tpl === 'th-shortnote' || tpl === 'th-cheatsheet') && cIdx === 0
                                     ? 700
                                     : undefined,
-                                textAlign: layout.colAligns[cIdx] ?? 'left',
-                                verticalAlign: 'top',
-                                overflowWrap: 'anywhere',
-                                wordBreak: 'break-word',
+                                textAlign:
+                                  layout.colAligns[cIdx] ??
+                                  layout.smart.defaultAligns[cIdx] ??
+                                  'left',
+                                verticalAlign: 'middle',
+                                whiteSpace:
+                                  !layout.hasCustomCols && layout.smart.noWrapCols[cIdx]
+                                    ? 'nowrap'
+                                    : 'normal',
+                                overflowWrap:
+                                  !layout.hasCustomCols && layout.smart.noWrapCols[cIdx]
+                                    ? 'normal'
+                                    : 'break-word',
+                                wordBreak: 'normal',
                                 backgroundColor: isFramedSeparateTable ? rowBgColor : undefined,
                                 borderBottomLeftRadius:
                                   framedInnerRadius && isLastRow && cIdx === 0
@@ -10537,8 +10589,21 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                                 <div
                                   onPointerDown={(e) =>
                                     isLastCol
-                                      ? beginTableWidthResize(e, tableKey, colCount)
-                                      : beginColumnResize(e, tableKey, cIdx, colCount)
+                                      ? beginTableWidthResize(
+                                          e,
+                                          tableKey,
+                                          colCount,
+                                          frag.block.headers,
+                                          frag.block.rows
+                                        )
+                                      : beginColumnResize(
+                                          e,
+                                          tableKey,
+                                          cIdx,
+                                          colCount,
+                                          frag.block.headers,
+                                          frag.block.rows
+                                        )
                                   }
                                   onClick={(e) => e.stopPropagation()}
                                   title={
@@ -10556,7 +10621,14 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                               {canEdit && (
                                 <div
                                   onPointerDown={(e) =>
-                                    beginRowResize(e, tableKey, actualRowIdx, colCount)
+                                    beginRowResize(
+                                      e,
+                                      tableKey,
+                                      actualRowIdx,
+                                      colCount,
+                                      frag.block.headers,
+                                      frag.block.rows
+                                    )
                                   }
                                   onClick={(e) => e.stopPropagation()}
                                   title="Kéo để chỉnh chiều cao hàng"
@@ -13983,6 +14055,52 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         );
       }
 
+      case 'part7-header':
+      case 'part7-cluster':
+      case 'part7-passage':
+      case 'part7-questions':
+      case 'part7-end': {
+        const key = frag.block.id;
+        if (editing?.key === key) {
+          return <div key={`${key}-${idx}`}>{renderInlineEditorBox(editing)}</div>;
+        }
+        const p7Ctx: Part7RenderContext = {
+          tpl: (tpl ?? 'default') as InternationalTemplateId,
+          config,
+          bodyCss: pairing.bodyCss,
+          headingCss: pairing.headingCss,
+          monoCss,
+          effectiveScale,
+          mm,
+          pt,
+          isBwPhotocopy,
+          primaryCol,
+          accentCol,
+          textCol,
+          mutedCol: subTextCol,
+          boxBgCol,
+          canEdit,
+          hoverEditClass,
+          renderText,
+          startEdit: (e, spec) => startEdit(e, spec),
+          onUpdateBlockLines,
+          isFirstOnPage,
+        };
+        if (frag.kind === 'part7-header') {
+          return <Part7HeaderView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
+        }
+        if (frag.kind === 'part7-cluster') {
+          return <Part7ClusterView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
+        }
+        if (frag.kind === 'part7-passage') {
+          return <Part7PassageView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
+        }
+        if (frag.kind === 'part7-questions') {
+          return <Part7QuestionsView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
+        }
+        return <Part7EndView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
+      }
+
       case 'pagebreak-marker': {
         if (isPrintMode || !canEdit) return null;
         return (
@@ -15181,7 +15299,12 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 (f) =>
                   f.kind === 'part6-header' ||
                   f.kind === 'part6-passage' ||
-                  f.kind === 'part6-questions'
+                  f.kind === 'part6-questions' ||
+                  f.kind === 'part7-header' ||
+                  f.kind === 'part7-cluster' ||
+                  f.kind === 'part7-passage' ||
+                  f.kind === 'part7-questions' ||
+                  f.kind === 'part7-end'
               );
 
               if (tpl === 'usa' && !hasPart6OnPage) {
@@ -15876,7 +15999,12 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                     frag.kind === 'mcq' ||
                     frag.kind === 'part6-header' ||
                     frag.kind === 'part6-passage' ||
-                    frag.kind === 'part6-questions'
+                    frag.kind === 'part6-questions' ||
+                    frag.kind === 'part7-header' ||
+                    frag.kind === 'part7-cluster' ||
+                    frag.kind === 'part7-passage' ||
+                    frag.kind === 'part7-questions' ||
+                    frag.kind === 'part7-end'
                   ) {
                     return renderFragment(frag, origIdx, isFirst);
                   }

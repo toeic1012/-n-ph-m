@@ -15,6 +15,16 @@ import {
   Part6PassageBlock,
   Part6QuestionItem,
   Part6QuestionsBlock,
+  Part7BodyNode,
+  Part7ClusterBlock,
+  Part7EndBlock,
+  Part7HeaderBlock,
+  Part7MessageItem,
+  Part7PassageBlock,
+  Part7QuestionItem,
+  Part7QuestionsBlock,
+  Part7TableCell,
+  Part7TableData,
   SummaryBlock,
   TableBlock,
   TextAlignment,
@@ -22,6 +32,12 @@ import {
 
 export const ETS_PART6_DIRECTIONS =
   'Directions: Read the texts that follow. A word, phrase, or sentence is missing in parts of each text. Four answer choices for each question are given below the text. Select the best answer to complete the text. Then mark the letter (A), (B), (C), or (D) on your answer sheet.';
+
+export const ETS_PART7_DIRECTIONS =
+  'Directions: In this part you will read a selection of texts, such as magazine and newspaper articles, e-mails, and instant messages. Each text or set of texts is followed by several questions. Select the best answer for each question and mark the letter (A), (B), (C), or (D) on your answer sheet.';
+
+export const ETS_PART7_END_TEXT =
+  'Stop! This is the end of the test. If you finish before time is called, you may go back to Parts 5, 6, and 7 and check your work.';
 
 const ALIGN_KEYWORDS =
   'canh trái|căn trái|left|canh giữa|căn giữa|center|canh phải|căn phải|right|canh đều|căn đều|justify';
@@ -148,6 +164,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     lists: 0,
     parallels: 0,
     part6Sets: 0,
+    part7Sets: 0,
     words: 0,
   };
 
@@ -478,10 +495,345 @@ export function parseManuscript(rawText: string): ParsedManuscript {
   const isSpecialBracketTag = (line: string): boolean => {
     const t = line.trim();
     return (
-      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Câu hỏi\s*Part\s*6|Cau\s*hoi\s*Part\s*6|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Văn\s*bản|Van\s*ban|Part\s*6|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
+      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
         t
       ) || /^={3,}\s*$/.test(t)
     );
+  };
+
+  // Inside [Đoạn Part 7], allow internal helper tags like [Nhãn: ...], [Tiêu đề: ...], [Web: ...], [Menu: ...], [Sao: ...], [Chữ ký: ...], [Đầu 2 cột], [Hộp đôi]
+  const isPart7PassageStopTag = (line: string): boolean => {
+    const t = line.trim();
+    if (/^\[Nhãn\s*:/i.test(t)) return false;
+    return isSpecialBracketTag(t);
+  };
+
+  const isPart7MessagingType = (textType: string): 'sms' | 'chat' | null => {
+    const k = textType.trim().toLowerCase();
+    if (/(text[\s-]*message|sms|mobile\s*message)/i.test(k)) return 'sms';
+    if (/(online\s*chat|chat\s*discussion|\bchat\b|instant\s*message)/i.test(k)) return 'chat';
+    return null;
+  };
+
+  const parsePart7Table = (tableLines: string[]): Part7TableData => {
+    const rawRows = tableLines.map((l) => parsePipeCells(l));
+    const hasSep = tableLines.length >= 2 && isSeparatorPipeRow(tableLines[1]);
+    const headers = hasSep ? rawRows[0] : [];
+    const dataRawRows = hasSep ? rawRows.slice(2) : rawRows.filter((_, idx) => !isSeparatorPipeRow(tableLines[idx]));
+
+    // Determine column count from headers and multi-cell rows
+    let colCount = headers.length;
+    for (const r of dataRawRows) {
+      if (r.length > colCount) colCount = r.length;
+    }
+    if (colCount === 0) colCount = 1;
+
+    const grid: Part7TableCell[][] = [];
+    for (let rIdx = 0; rIdx < dataRawRows.length; rIdx++) {
+      const r = dataRawRows[rIdx];
+      // Detect sub-group colspan row: ==Group Title== or single cell when colCount > 1
+      const nonEmpty = r.filter((c) => c.trim().length > 0);
+      const isExplicitGroup =
+        nonEmpty.length === 1 && /^==\s*(.+?)\s*==$/.test(nonEmpty[0].trim());
+      const isSingleCellRow = r.length === 1 && colCount > 1 && r[0].trim().length > 0;
+      if (isExplicitGroup || isSingleCellRow) {
+        const rawTxt = nonEmpty[0].trim();
+        const grpMatch = rawTxt.match(/^==\s*(.+?)\s*==$/);
+        const title = grpMatch ? grpMatch[1].trim() : rawTxt;
+        const rowCells: Part7TableCell[] = [
+          { text: title, colSpan: colCount, isGroupHeader: true },
+        ];
+        for (let c = 1; c < colCount; c++) {
+          rowCells.push({ text: '', isMergedPlaceholder: true });
+        }
+        grid.push(rowCells);
+        continue;
+      }
+
+      const rowCells: Part7TableCell[] = [];
+      for (let c = 0; c < colCount; c++) {
+        const val = (r[c] ?? '').trim();
+        if (val === '^' && grid.length > 0) {
+          // Merge upward with the nearest non-placeholder cell in column c
+          let up = grid.length - 1;
+          while (up >= 0 && grid[up][c]?.isMergedPlaceholder) {
+            up--;
+          }
+          if (up >= 0 && grid[up][c] && !grid[up][c].isGroupHeader) {
+            grid[up][c].rowSpan = (grid[up][c].rowSpan ?? 1) + 1;
+            rowCells.push({ text: '', isMergedPlaceholder: true });
+            continue;
+          }
+        }
+        rowCells.push({ text: val });
+      }
+      grid.push(rowCells);
+    }
+
+    return {
+      headers,
+      rows: grid,
+      hasHeaderRow: hasSep && headers.length > 0,
+    };
+  };
+
+  const parsePart7Messages = (
+    lines: string[]
+  ): { messages: Part7MessageItem[]; remainingLines: string[] } => {
+    const messages: Part7MessageItem[] = [];
+    const remainingLines: string[] = [];
+    const speakerMap = new Map<string, number>();
+
+    const getSpeakerIdx = (sender: string): number => {
+      const key = sender.trim().toLowerCase();
+      if (!speakerMap.has(key)) {
+        speakerMap.set(key, speakerMap.size);
+      }
+      return speakerMap.get(key)!;
+    };
+
+    // Match: "Sender (Time) | Message" or "Sender [Time] | Message"
+    const pipeMsgRe = /^([^|()[\]]+?)\s*(?:\(([^)]+)\)|\[([^\]]+)\])\s*\|\s*(.+)$/;
+    // Match: "Sender (Time): Message" or "Sender [Time]: Message"
+    const colonMsgRe = /^([^:()[\]]+?)\s*(?:\(([^)]+)\)|\[([^\]]+)\])\s*:\s*(.+)$/;
+    // Match header-only line: "Sender (Time)" or "Sender [Time]" (time contains digit or AM/PM/date)
+    const senderHeaderRe =
+      /^([^()[\]|]+?)\s*(?:\(([^)]*\d[^)]*)\)|\[([^\]]*\d[^\]]*)\])\s*:?\s*$/;
+
+    let idx = 0;
+    while (idx < lines.length) {
+      const lt = lines[idx].trim();
+      if (!lt) {
+        idx++;
+        continue;
+      }
+      const pm = lt.match(pipeMsgRe);
+      if (pm) {
+        const sender = pm[1].trim();
+        const time = (pm[2] || pm[3] || '').trim();
+        messages.push({
+          sender,
+          time,
+          text: pm[4].trim(),
+          speakerIndex: getSpeakerIdx(sender),
+        });
+        idx++;
+        continue;
+      }
+      const cm = lt.match(colonMsgRe);
+      if (cm && /\d/.test(cm[2] || cm[3] || '')) {
+        const sender = cm[1].trim();
+        const time = (cm[2] || cm[3] || '').trim();
+        messages.push({
+          sender,
+          time,
+          text: cm[4].trim(),
+          speakerIndex: getSpeakerIdx(sender),
+        });
+        idx++;
+        continue;
+      }
+      const hm = lt.match(senderHeaderRe);
+      if (hm) {
+        const sender = hm[1].trim();
+        const time = (hm[2] || hm[3] || '').trim();
+        idx++;
+        const msgLines: string[] = [];
+        while (idx < lines.length) {
+          const nextT = lines[idx].trim();
+          if (!nextT) {
+            // Blank line separates messages if next non-blank is a sender header or pipe/colon msg
+            let peek = idx + 1;
+            while (peek < lines.length && !lines[peek].trim()) peek++;
+            if (
+              peek >= lines.length ||
+              pipeMsgRe.test(lines[peek].trim()) ||
+              colonMsgRe.test(lines[peek].trim()) ||
+              senderHeaderRe.test(lines[peek].trim())
+            ) {
+              idx++;
+              break;
+            }
+            msgLines.push('');
+            idx++;
+            continue;
+          }
+          if (
+            pipeMsgRe.test(nextT) ||
+            (colonMsgRe.test(nextT) && /\d/.test(nextT)) ||
+            senderHeaderRe.test(nextT)
+          ) {
+            break;
+          }
+          msgLines.push(nextT);
+          idx++;
+        }
+        messages.push({
+          sender,
+          time,
+          text: msgLines.join('\n').trim(),
+          speakerIndex: getSpeakerIdx(sender),
+        });
+        continue;
+      }
+
+      // If messages already started and this is a continuation line, append to last message
+      if (messages.length > 0) {
+        const lastMsg = messages[messages.length - 1];
+        lastMsg.text = lastMsg.text ? `${lastMsg.text}\n${lt}` : lt;
+      } else {
+        remainingLines.push(lt);
+      }
+      idx++;
+    }
+
+    return { messages, remainingLines };
+  };
+
+  const parsePart7BodyNodes = (lines: string[]): Part7BodyNode[] => {
+    const nodes: Part7BodyNode[] = [];
+    let idx = 0;
+
+    const flushPara = (buf: string[]) => {
+      if (buf.length > 0) {
+        nodes.push({ kind: 'paragraph', text: buf.join('\n') });
+        buf.length = 0;
+      }
+    };
+
+    const paraBuf: string[] = [];
+    while (idx < lines.length) {
+      const lt = lines[idx].trim();
+      if (!lt) {
+        flushPara(paraBuf);
+        idx++;
+        continue;
+      }
+
+      // [Đầu 2 cột] ... || / [Cột phải] ... [/Đầu 2 cột]
+      if (/^\[(?:Đầu\s*2\s*cột|Dau\s*2\s*cot)\]$/i.test(lt)) {
+        flushPara(paraBuf);
+        idx++;
+        const leftLines: string[] = [];
+        const rightLines: string[] = [];
+        let onRight = false;
+        while (idx < lines.length) {
+          const inner = lines[idx].trim();
+          if (/^\[\/(?:Đầu\s*2\s*cột|Dau\s*2\s*cot)\]$/i.test(inner)) {
+            idx++;
+            break;
+          }
+          if (inner === '||' || /^\[(?:Cột\s*phải|Cot\s*phai)\]$/i.test(inner)) {
+            onRight = true;
+            idx++;
+            continue;
+          }
+          if (inner.includes('||') && !onRight) {
+            const [lPart, rPart] = inner.split('||');
+            if (lPart.trim()) leftLines.push(lPart.trim());
+            if (rPart.trim()) rightLines.push(rPart.trim());
+            idx++;
+            continue;
+          }
+          if (inner) {
+            if (onRight) rightLines.push(inner);
+            else leftLines.push(inner);
+          }
+          idx++;
+        }
+        nodes.push({ kind: 'dual-header', leftLines, rightLines });
+        continue;
+      }
+
+      // [Hộp đôi] ... || / [Cột phải] ... [/Hộp đôi]
+      if (/^\[(?:Hộp\s*đôi|Hop\s*doi)\]$/i.test(lt)) {
+        flushPara(paraBuf);
+        idx++;
+        const leftLines: string[] = [];
+        const rightLines: string[] = [];
+        let onRight = false;
+        while (idx < lines.length) {
+          const inner = lines[idx].trim();
+          if (/^\[\/(?:Hộp\s*đôi|Hop\s*doi)\]$/i.test(inner)) {
+            idx++;
+            break;
+          }
+          if (inner === '||' || /^\[(?:Cột\s*phải|Cot\s*phai)\]$/i.test(inner)) {
+            onRight = true;
+            idx++;
+            continue;
+          }
+          if (inner) {
+            if (onRight) rightLines.push(inner);
+            else leftLines.push(inner);
+          }
+          idx++;
+        }
+        nodes.push({ kind: 'dual-box', leftLines, rightLines });
+        continue;
+      }
+
+      // [Chữ ký: Name]
+      const sigM = lt.match(/^\[(?:Chữ\s*ký|Chu\s*ky)\s*:\s*(.+)\]$/i);
+      if (sigM) {
+        flushPara(paraBuf);
+        nodes.push({ kind: 'signature', name: sigM[1].trim() });
+        idx++;
+        continue;
+      }
+
+      // Horizontal rule ---
+      if (/^-{3,}$/.test(lt)) {
+        flushPara(paraBuf);
+        nodes.push({ kind: 'divider' });
+        idx++;
+        continue;
+      }
+
+      // Embedded Markdown table
+      if (isPipeRow(lt)) {
+        flushPara(paraBuf);
+        const tableLines: string[] = [];
+        while (idx < lines.length && isPipeRow(lines[idx].trim())) {
+          tableLines.push(lines[idx].trim());
+          idx++;
+        }
+        nodes.push({ kind: 'table', table: parsePart7Table(tableLines) });
+        continue;
+      }
+
+      // Bullet list (- item, • item, * item with space)
+      const listM = lt.match(/^(?:[-•▪◦]|(?:\*(?=\s)))\s+(.+)$/);
+      if (listM) {
+        flushPara(paraBuf);
+        const items: string[] = [];
+        while (idx < lines.length) {
+          const cur = lines[idx].trim();
+          const m = cur.match(/^(?:[-•▪◦]|(?:\*(?=\s)))\s+(.+)$/);
+          if (m) {
+            items.push(m[1].trim());
+            idx++;
+          } else {
+            break;
+          }
+        }
+        nodes.push({ kind: 'list', items });
+        continue;
+      }
+
+      // Footnote starting with * followed by non-space non-* (and not closed by * at the end like *italic*)
+      if (/^\*[^\s*]/.test(lt) && !/^\*[^*]+\*$/.test(lt)) {
+        flushPara(paraBuf);
+        nodes.push({ kind: 'footnote', text: lt });
+        idx++;
+        continue;
+      }
+
+      paraBuf.push(lt);
+      idx++;
+    }
+    flushPara(paraBuf);
+    return nodes;
   };
 
   const BULLET_PREFIX_RE = /^[-•*▪◦▫‣⁃]\s+(.+)$/;
@@ -694,12 +1046,354 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       continue;
     }
 
-    // 0c. TOEIC Part 6 / Part 7 Passage Frame: [Đoạn Part 6: 139-142 | e-mail], [Đoạn Part 7: 176-180 | Email 1], [Văn bản: Notice]
+    // 0b-2. TOEIC Part 7 Header: [Part 7] or [Part 7: TEST 01]
+    const part7HeaderMatch = trimmed.match(/^\[Part\s*7(?:\s*:\s*(.*))?\]$/i);
+    if (part7HeaderMatch) {
+      const testLabel = part7HeaderMatch[1]?.trim() || undefined;
+      let directions = ETS_PART7_DIRECTIONS;
+      let endIdx = i;
+      i++;
+      if (i < n && /^Directions\s*:/i.test(rawLines[i].trim())) {
+        directions = rawLines[i].trim();
+        endIdx = i;
+        i++;
+      }
+      const block: Part7HeaderBlock = {
+        id: createId('part7-header', ++blockSeq),
+        type: 'part7-header',
+        chapterIndex: currentChapter,
+        ...(testLabel ? { testLabel } : {}),
+        directions,
+        lineStart: blockStart,
+        lineEnd: endIdx,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      lastWasHeading = true;
+      continue;
+    }
+
+    // 0b-3. TOEIC Part 7 Cluster Lead-In: [Cụm Part 7: 147-148 | notice] or [Cụm Part 7: 176-180 | article and e-mail]
+    const part7ClusterMatch = trimmed.match(
+      /^\[(?:Cụm|Cum)\s*Part\s*7(?:\s*:\s*(.*))?\]$/i
+    );
+    if (part7ClusterMatch) {
+      const metaRaw = (part7ClusterMatch[1] || '').trim();
+      const parts = metaRaw.split('|').map((s) => s.trim()).filter(Boolean);
+      const questionRange = parts[0] || '147-148';
+      const textType = parts[1] || 'text';
+      const block: Part7ClusterBlock = {
+        id: createId('part7-cluster', ++blockSeq),
+        type: 'part7-cluster',
+        chapterIndex: currentChapter,
+        questionRange,
+        textType,
+        lineStart: blockStart,
+        lineEnd: i,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      lastWasHeading = true;
+      i++;
+      continue;
+    }
+
+    // 0b-4. TOEIC Part 7 Passage Frame: [Đoạn Part 7: 147-148 | notice] or [Đoạn Part 7: e-mail] or [Đoạn Part 7: 155-157 | article | 2cot]
+    const part7PassageMatch = trimmed.match(
+      /^\[(?:Đoạn|Doan)\s*Part\s*7(?:\s*:\s*(.*))?\]$/i
+    );
+    if (part7PassageMatch) {
+      const metaRaw = (part7PassageMatch[1] || '').trim();
+      const metaParts = metaRaw.split('|').map((s) => s.trim()).filter(Boolean);
+      let questionRange: string | undefined;
+      let textType = 'text';
+      let twoColumn = false;
+
+      const remainingMeta: string[] = [];
+      for (const mp of metaParts) {
+        if (/^2\s*(?:cot|cột|col|columns?)$/i.test(mp)) {
+          twoColumn = true;
+        } else {
+          remainingMeta.push(mp);
+        }
+      }
+      if (remainingMeta.length >= 2) {
+        questionRange = remainingMeta[0];
+        textType = remainingMeta[1];
+      } else if (remainingMeta.length === 1) {
+        if (/^\d{1,3}\s*[-–—]\s*\d{1,3}$/.test(remainingMeta[0])) {
+          questionRange = remainingMeta[0];
+          textType = 'text';
+        } else {
+          textType = remainingMeta[0];
+        }
+      }
+      const showLeadIn = Boolean(questionRange);
+      i++;
+
+      const collectedRaw: string[] = [];
+      while (i < n) {
+        const curr = rawLines[i];
+        const currTrim = curr.trim();
+        if (
+          currTrim &&
+          (isPart7PassageStopTag(currTrim) ||
+            (collectedRaw.length > 0 && isMcqStart(currTrim, i)) ||
+            (collectedRaw.length > 0 && isChapterLine(currTrim, i) && !/^\[Nhãn\s*:/i.test(currTrim)))
+        ) {
+          break;
+        }
+        collectedRaw.push(curr);
+        i++;
+      }
+
+      let trimEnd = collectedRaw.length;
+      while (trimEnd > 0 && isBlank(collectedRaw[trimEnd - 1])) {
+        trimEnd--;
+      }
+      const trimmedRaw = collectedRaw.slice(0, trimEnd);
+      const actualLineEnd = Math.max(blockStart, i - 1 - (collectedRaw.length - trimEnd));
+
+      let webUrl: string | undefined;
+      let menuItems: { label: string; active: boolean }[] | undefined;
+      let badgeLabel: string | undefined;
+      let docTitle: string | undefined;
+      let docSubtitle: string | undefined;
+      let authorByline: string | undefined;
+      let starRating: { rating: number; max: number } | undefined;
+      const emailHeaders: { label: string; value: string }[] = [];
+
+      // Scan metadata & email headers from top, also extract metadata tags that appear cleanly at line level
+      const bodyRawLines: string[] = [];
+      let inHeaderZone = true;
+      let sawEmailHeader = false;
+
+      for (let li = 0; li < trimmedRaw.length; li++) {
+        const lt = trimmedRaw[li].trim();
+        if (!lt) {
+          if (sawEmailHeader) inHeaderZone = false;
+          if (!inHeaderZone || bodyRawLines.length > 0) {
+            bodyRawLines.push('');
+          }
+          continue;
+        }
+        const webM = lt.match(/^\[Web\s*:\s*(.+)\]$/i);
+        if (webM && !webUrl) {
+          webUrl = webM[1].trim();
+          continue;
+        }
+        const menuM = lt.match(/^\[Menu\s*:\s*(.+)\]$/i);
+        if (menuM && !menuItems) {
+          menuItems = menuM[1]
+            .split('|')
+            .map((item) => {
+              const t = item.trim();
+              const active = t.endsWith('*');
+              return { label: active ? t.slice(0, -1).trim() : t, active };
+            })
+            .filter((x) => x.label.length > 0);
+          continue;
+        }
+        const badgeM = lt.match(/^\[(?:Nhãn|Nhan)\s*:\s*(.+)\]$/i);
+        if (badgeM && !badgeLabel) {
+          badgeLabel = badgeM[1].trim();
+          continue;
+        }
+        const titleM = lt.match(/^\[(?:Tiêu\s*đề|Tieu\s*de)\s*:\s*(.+)\]$/i);
+        if (titleM && !docTitle) {
+          docTitle = titleM[1].trim();
+          continue;
+        }
+        const subM = lt.match(/^\[(?:Phụ\s*đề|Phu\s*de)\s*:\s*(.+)\]$/i);
+        if (subM && !docSubtitle) {
+          docSubtitle = subM[1].trim();
+          continue;
+        }
+        const authorM = lt.match(/^\[(?:Tác\s*giả|Tac\s*gia)\s*:\s*(.+)\]$/i);
+        if (authorM && !authorByline) {
+          authorByline = authorM[1].trim();
+          continue;
+        }
+        const starM = lt.match(/^\[Sao\s*:\s*([0-9]+(?:\.[0-9]+)?)(?:\s*\/\s*([0-9]+))?\]$/i);
+        if (starM && !starRating) {
+          const rating = Math.max(0, Math.min(10, parseFloat(starM[1])));
+          const max = starM[2] ? Math.max(1, Math.min(10, parseInt(starM[2], 10))) : 5;
+          starRating = { rating, max };
+          continue;
+        }
+        if (inHeaderZone) {
+          const headerM = lt.match(
+            /^(To|Cc|Bcc|From|Date|Subject|Re|Attachment|Attachments|Sent|Contact)\s*:\s*(.*)$/i
+          );
+          if (headerM) {
+            emailHeaders.push({
+              label: `${headerM[1]}:`,
+              value: headerM[2].trim(),
+            });
+            sawEmailHeader = true;
+            continue;
+          }
+          inHeaderZone = false;
+        }
+        bodyRawLines.push(trimmedRaw[li]);
+      }
+
+      const messagingMode = isPart7MessagingType(textType);
+      let messages: Part7MessageItem[] | undefined;
+      let bodyNodes: Part7BodyNode[] = [];
+
+      if (messagingMode) {
+        const parsedMsg = parsePart7Messages(bodyRawLines);
+        if (parsedMsg.messages.length > 0) {
+          messages = parsedMsg.messages;
+          if (parsedMsg.remainingLines.length > 0) {
+            bodyNodes = parsePart7BodyNodes(parsedMsg.remainingLines);
+          }
+        } else {
+          bodyNodes = parsePart7BodyNodes(bodyRawLines);
+        }
+      } else {
+        bodyNodes = parsePart7BodyNodes(bodyRawLines);
+      }
+
+      const block: Part7PassageBlock = {
+        id: createId('part7-passage', ++blockSeq),
+        type: 'part7-passage',
+        chapterIndex: currentChapter,
+        ...(questionRange ? { questionRange } : {}),
+        textType,
+        ...(twoColumn ? { twoColumn } : {}),
+        showLeadIn,
+        ...(webUrl ? { webUrl } : {}),
+        ...(menuItems ? { menuItems } : {}),
+        ...(badgeLabel ? { badgeLabel } : {}),
+        ...(docTitle ? { docTitle } : {}),
+        ...(docSubtitle ? { docSubtitle } : {}),
+        ...(authorByline ? { authorByline } : {}),
+        ...(starRating ? { starRating } : {}),
+        emailHeaders,
+        ...(messages ? { messages } : {}),
+        bodyNodes,
+        rawBodyLines: trimmedRaw,
+        lineStart: blockStart,
+        lineEnd: actualLineEnd,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      counts.part7Sets++;
+      lastWasHeading = false;
+      continue;
+    }
+
+    // 0b-5. TOEIC Part 7 Questions Block: [Câu hỏi Part 7]
+    const part7QuestionsMatch = trimmed.match(
+      /^\[(?:Câu\s*hỏi|Cau\s*hoi)\s*Part\s*7(?:\s*:\s*(.*))?\]$/i
+    );
+    if (part7QuestionsMatch) {
+      i++;
+      const items: Part7QuestionItem[] = [];
+      let currentItem: Part7QuestionItem | null = null;
+      let lastContentLine = blockStart;
+
+      const matchQStart = (s: string) =>
+        s.match(/^(?:(?:Câu|Question)\s+)?(\d{1,3})\s*[.)]\s*(.+)$/);
+      const matchOptionLine = (s: string) =>
+        s.match(/^(?:\(([A-Za-z])\)|([A-Za-z])[.)])\s*(.+)$/);
+      const isQuotedSentenceLine = (s: string) =>
+        /^["“'‘].+["”'’.?!]$/.test(s.trim()) && s.trim().length >= 8;
+
+      while (i < n) {
+        const lt = rawLines[i].trim();
+        if (!lt) {
+          i++;
+          continue;
+        }
+        if (isSpecialBracketTag(lt) || isChapterLine(lt, i)) {
+          break;
+        }
+        const optM = matchOptionLine(lt);
+        if (optM && currentItem) {
+          const optLabel = (optM[1] || optM[2]).toUpperCase();
+          currentItem.options.push({
+            label: optLabel,
+            text: optM[3].trim(),
+          });
+          lastContentLine = i;
+          i++;
+          continue;
+        }
+        const qM = matchQStart(lt);
+        if (qM) {
+          currentItem = {
+            number: qM[1],
+            stem: qM[2].trim(),
+            options: [],
+          };
+          items.push(currentItem);
+          lastContentLine = i;
+          i++;
+          continue;
+        }
+        // Continuation line inside current question
+        if (currentItem && !isH2Line(lt) && !isH3Line(lt) && !isPipeRow(lt)) {
+          if (currentItem.options.length > 0) {
+            const prevOpt = currentItem.options[currentItem.options.length - 1];
+            prevOpt.text = `${prevOpt.text} ${lt}`;
+          } else if (isQuotedSentenceLine(lt) && !currentItem.quotedSentence) {
+            currentItem.quotedSentence = lt;
+          } else if (currentItem.quotedSentence) {
+            currentItem.quotedSentence = `${currentItem.quotedSentence} ${lt}`;
+          } else {
+            currentItem.stem = `${currentItem.stem} ${lt}`;
+          }
+          lastContentLine = i;
+          i++;
+          continue;
+        }
+        break;
+      }
+
+      const block: Part7QuestionsBlock = {
+        id: createId('part7-questions', ++blockSeq),
+        type: 'part7-questions',
+        chapterIndex: currentChapter,
+        items,
+        lineStart: blockStart,
+        lineEnd: lastContentLine,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      lastWasHeading = false;
+      continue;
+    }
+
+    // 0b-6. TOEIC Part 7 End Banner: [Kết thúc Part 7] or [Kết thúc đề]
+    const part7EndMatch = trimmed.match(
+      /^\[(?:Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de)(?:\s*:\s*(.*))?\]$/i
+    );
+    if (part7EndMatch) {
+      const customText = part7EndMatch[1]?.trim();
+      const block: Part7EndBlock = {
+        id: createId('part7-end', ++blockSeq),
+        type: 'part7-end',
+        chapterIndex: currentChapter,
+        text: customText || ETS_PART7_END_TEXT,
+        lineStart: blockStart,
+        lineEnd: i,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      lastWasHeading = false;
+      i++;
+      continue;
+    }
+
+    // 0c. TOEIC Part 6 / Legacy [Văn bản] Passage Frame: [Đoạn Part 6: 139-142 | e-mail], [Văn bản: Notice]
     const part6PassageMatch = trimmed.match(
-      /^\[(?:(?:Đoạn|Doan)\s*Part\s*(6|7)|(Văn\s*bản|Van\s*ban))(?:\s*:\s*(.*))?\]$/i
+      /^\[(?:(?:Đoạn|Doan)\s*Part\s*(6)|(Văn\s*bản|Van\s*ban))(?:\s*:\s*(.*))?\]$/i
     );
     if (part6PassageMatch) {
-      const isPart7Passage = part6PassageMatch[1] === '7' || Boolean(part6PassageMatch[2]);
+      const isPart7Passage = Boolean(part6PassageMatch[2]);
       const metaRaw = (part6PassageMatch[3] || '').trim();
       const metaParts = metaRaw.split('|').map((s) => s.trim()).filter(Boolean);
       const questionRange =

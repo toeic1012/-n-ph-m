@@ -112,6 +112,49 @@ const SNIPPETS: { label: string; text: string }[] = [
   },
 ];
 
+const PART7_SNIPPETS: { label: string; text: string }[] = [
+  {
+    label: '+ Mở đầu Part 7',
+    text: '\n\n[Part 7: TEST 01]\n',
+  },
+  {
+    label: '+ Đoạn đơn (Single)',
+    text: `\n\n[Đoạn Part 7: 147-148 | notice]\n[Tiêu đề: Building Maintenance Notice]\nPlease be advised that the north elevator will undergo scheduled inspection on Friday, June 12, from 8:00 A.M. to 11:30 A.M. During this time, staff and visitors should use the south elevator bank.\n\n[Câu hỏi Part 7]\n147. What is the purpose of the notice?\n(A) To announce a relocation of offices\n(B) To inform readers of temporary elevator maintenance\n(C) To invite employees to a safety workshop\n(D) To introduce a new security badge policy\n\n148. What are visitors advised to do on Friday morning?\n(A) Enter through the rear parking lot\n(B) Reschedule their appointments\n(C) Use an alternative set of elevators\n(D) Sign in at the ground-floor desk\n`,
+  },
+  {
+    label: '+ Đoạn đôi (Double)',
+    text: `\n\n[Cụm Part 7: 176-180 | Web page and e-mail]\n\n[Đoạn Part 7: Web page]\n[Web: https://www.brightlinecatering.com/packages]\n[Menu: Home | Corporate Menus* | Pricing | Contact]\n[Tiêu đề: Brightline Corporate Catering]\nWe deliver fresh breakfast and lunch platters for conferences and workshops across the metro area.\n\n| Package | Minimum Guests | Price per Person |\n|---|---|---|\n| Executive Breakfast | 15 | $14.00 |\n| Working Lunch Box | 20 | $18.50 |\n\n[Đoạn Part 7: e-mail]\n[Nhãn: *E-mail*]\nTo: Orders <orders@brightlinecatering.com>\nFrom: Marcus Reed <mreed@apexconsulting.com>\nDate: April 10\nSubject: Catering request for April 24\n\nHello,\n\nI would like to reserve the Working Lunch Box package for 25 team members attending our quarterly planning session on April 24. Please confirm whether gluten-free options can be included at no extra cost.\n\nBest regards,\n[Chữ ký: Marcus Reed]\nMarcus Reed\n\n[Câu hỏi Part 7]\n176. What is mentioned about Brightline Corporate Catering?\n(A) It requires a minimum guest count per package.\n(B) It only operates on weekends.\n(C) It ships nationwide by courier.\n(D) It provides complimentary conference rooms.\n\n177. How much will Mr. Reed's order cost before tax?\n(A) $280.00\n(B) $350.00\n(C) $370.00\n(D) $462.50\n`,
+  },
+  {
+    label: '+ Đoạn ba (Triple)',
+    text: `\n\n[Cụm Part 7: 186-190 | advertisement, order form, and online review]\n\n[Đoạn Part 7: advertisement]\n[Tiêu đề: Riverbend Office Supply — Spring Clearance]\nSave 20% on all ergonomic desk chairs and standing desk converters through May 15.\n\n[Đoạn Part 7: order form]\n[Đầu 2 cột]\n**Riverbend Office Supply**\n410 Cedar Ave, Portland, OR\n||\n**Order #RB-9042**\nDate: May 12\n[/Đầu 2 cột]\n\n[x] Standard Delivery (Free over $300)   [ ] Express Shipping\n\n| Item | Qty | Amount |\n|---|---|---|\n| ErgoPro Desk Chair | 2 | $480.00 |\n| Subtotal | | $480.00 |\n| Discount (20%) | | -$96.00 |\n| **TOTAL** | | **$384.00** |\n\n[Đoạn Part 7: online review]\n[Sao: 4/5]\n[Tiêu đề: Comfortable chair, minor delay]\nThe ErgoPro chairs arrived two days later than estimated, but assembly took less than ten minutes and the lumbar support is outstanding.\n*— Posted by Elena Vance on May 21*\n\n[Câu hỏi Part 7]\n186. Why did the customer qualify for a discount?\n(A) She purchased a yearly membership.\n(B) She placed her order before May 15.\n(C) She chose express shipping.\n(D) She submitted a product review.\n`,
+  },
+  {
+    label: '+ Tin nhắn (SMS)',
+    text: `\n\n[Đoạn Part 7: 149-150 | text-message chain]\n[Tiêu đề: Tuesday, March 18]\nKenji Sato (9:12 A.M.) | Hi Priya, have the brochures for the trade show arrived at reception yet?\nPriya Nair (9:15 A.M.) | Just checked—two boxes came in ten minutes ago. I had them moved to Conference Room B.\nKenji Sato (9:17 A.M.) | Great! Could you verify that the updated price sheet is inside the folder pocket?\nPriya Nair (9:20 A.M.) | Will do right now.\n`,
+  },
+  {
+    label: '+ Chat trực tuyến',
+    text: `\n\n[Đoạn Part 7: 151-154 | online chat discussion]\n[Tiêu đề: Product Launch Team Chat]\nHannah Lee (2:04 P.M.)\nEveryone, the photographer just sent the final product photos for the website banner.\n\nCarlos Mendez (2:06 P.M.)\nAwesome! I will upload them to the staging server as soon as I finish updating the FAQ section.\n\nDevon Brooks (2:08 P.M.)\nLet me know once they are live so I can review the mobile layout before 4:00 P.M.\n`,
+  },
+  {
+    label: '+ Bài báo 2 cột',
+    text: `\n\n[Đoạn Part 7: 155-157 | article | 2cot]\n[Tiêu đề: Greenfield Transit Expands Electric Bus Fleet]\n[Phụ đề: Twenty zero-emission vehicles to enter service this autumn]\n[Tác giả: By Clara Jenkins]\n\nGREENFIELD — City transit officials announced yesterday that twenty new electric buses will join the downtown shuttle network beginning October 1. [ins:1] The initiative is part of a five-year modernization plan funded jointly by municipal bonds and regional clean-energy grants.\n\nAccording to Operations Director Martin Cho, the quieter vehicles will reduce fuel expenses by nearly thirty percent annually. [ins:2] Charging stations have already been installed at the central depot on Oak Street. [ins:3] Commuters will notice no changes to current fare prices or peak-hour departure intervals. [ins:4]\n`,
+  },
+  {
+    label: '+ Trang Web',
+    text: `\n\n[Đoạn Part 7: 158-160 | Web page]\n[Web: https://www.northstarworkshops.org/schedule]\n[Menu: Home | Courses* | Instructors | FAQ | Contact]\n[Tiêu đề: Autumn Professional Workshops]\nAdvance your career with hands-on evening seminars led by industry practitioners.\n\n| Workshop | Date | Fee |\n|---|---|---|\n| ==Leadership & Management== |\n| Project Risk Planning | Oct 14 | $125 |\n| Executive Presentations | Oct 21 | $110 |\n\n*Early registration discount of 15% applies to bookings made before October 1.\n`,
+  },
+  {
+    label: '+ Câu hỏi Part 7',
+    text: `\n\n[Câu hỏi Part 7]\n155. What is the main topic of the article?\n(A) A rise in downtown bus fares\n(B) The addition of electric buses to a city fleet\n(C) The construction of a new train terminal\n(D) A merger between two transit agencies\n\n156. In which of the positions marked [1], [2], [3], and [4] does the following sentence best belong?\n"Each charging bay can restore a bus battery to full capacity overnight."\n(A) [1]\n(B) [2]\n(C) [3]\n(D) [4]\n`,
+  },
+  {
+    label: '+ Kết thúc đề',
+    text: '\n\n[Kết thúc Part 7]\n',
+  },
+];
+
 export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
   manuscript,
   onChange,
@@ -126,6 +169,7 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
   const isAutoPageBreak = (config.pageBreakMode ?? 'manual') === 'auto';
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [showSyntaxPanel, setShowSyntaxPanel] = useState(false);
+  const [showPart7Bar, setShowPart7Bar] = useState(false);
 
   const insertSnippet = (snippet: string) => {
     const el = textareaRef.current;
@@ -270,6 +314,12 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             {parsed.counts.part6Sets}
           </dd>
         </div>
+        <div className="py-1.5 flex justify-between">
+          <dt className="text-zinc-600">Đoạn TOEIC Part 7 (ETS)</dt>
+          <dd className="font-mono tabular-nums font-semibold text-zinc-900">
+            {parsed.counts.part7Sets}
+          </dd>
+        </div>
       </dl>
 
       <div className="mt-5 pt-4 border-t border-zinc-200">
@@ -310,6 +360,19 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             <code className="text-zinc-900">[Web: ...]</code>,{' '}
             <code className="text-zinc-900">[blank:139]</code> và{' '}
             <code className="text-zinc-900">[Câu hỏi Part 6]</code>
+          </li>
+          <li>
+            <strong className="text-zinc-800">TOEIC Part 7 (ETS 2026):</strong>{' '}
+            <code className="text-zinc-900">[Part 7: TEST 01]</code>,{' '}
+            <code className="text-zinc-900">[Cụm Part 7: 176-180 | ...]</code>,{' '}
+            <code className="text-zinc-900">[Đoạn Part 7: ... | 2cot]</code>,{' '}
+            <code className="text-zinc-900">[ins:1]</code>,{' '}
+            <code className="text-zinc-900">[x]/[ ]</code>,{' '}
+            <code className="text-zinc-900">[Menu:]</code>,{' '}
+            <code className="text-zinc-900">[Sao: 5]</code>,{' '}
+            <code className="text-zinc-900">[Chữ ký:]</code>,{' '}
+            <code className="text-zinc-900">[Câu hỏi Part 7]</code>,{' '}
+            <code className="text-zinc-900">[Kết thúc Part 7]</code>
           </li>
           <li>
             <strong className="text-zinc-800">Canh lề &amp; Ngắt trang:</strong>{' '}
@@ -451,6 +514,18 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowPart7Bar((v) => !v)}
+            className={`px-2.5 py-1 text-[11px] font-semibold rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              showPart7Bar
+                ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                : 'bg-blue-50/80 text-[#1E3A5F] border-blue-200 hover:bg-blue-100'
+            }`}
+            title="Mở thanh chèn nhanh 10 mẫu TOEIC Part 7 chuẩn ETS 2026"
+          >
+            {showPart7Bar ? '▾ Part 7 ETS' : '▸ Part 7 ETS'}
+          </button>
           <div className="inline-flex items-center gap-0.5 pl-1.5 ml-0.5 border-l border-zinc-200">
             {(
               [
@@ -472,6 +547,25 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             ))}
           </div>
         </div>
+
+        {/* Dedicated Part 7 ETS 2026 Quick-Insert Strip */}
+        {showPart7Bar && (
+          <div className="bg-blue-50/50 border-b border-blue-200/80 px-4 py-1.5 flex items-center gap-1.5 flex-wrap shrink-0">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#1E3A5F] mr-1">
+              Part 7 ETS 2026:
+            </span>
+            {PART7_SNIPPETS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => insertSnippet(item.text)}
+                className="px-2 py-0.5 text-[11px] font-medium text-[#1E3A5F] bg-white border border-blue-200 hover:border-blue-400 hover:bg-blue-50 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Collapsible Syntax & Structure Overlay inside Split Pane */}
         {compact && showSyntaxPanel && (
@@ -517,9 +611,9 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
                     </dd>
                   </div>
                   <div className="py-1 flex justify-between">
-                    <dt className="text-zinc-600">Song ngữ / Trắc nghiệm / Part 6</dt>
+                    <dt className="text-zinc-600">Song ngữ / Trắc nghiệm / P6 / P7</dt>
                     <dd className="font-mono tabular-nums font-semibold text-zinc-900">
-                      {parsed.counts.parallels} / {parsed.counts.mcqs} / {parsed.counts.part6Sets}
+                      {parsed.counts.parallels} / {parsed.counts.mcqs} / {parsed.counts.part6Sets} / {parsed.counts.part7Sets}
                     </dd>
                   </div>
                 </dl>
@@ -555,6 +649,15 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
                   <code className="text-zinc-900">[Đoạn Part 6: 139-142 | e-mail]</code>,{' '}
                   <code className="text-zinc-900">[blank:139]</code>,{' '}
                   <code className="text-zinc-900">[Câu hỏi Part 6]</code>
+                </li>
+                <li>
+                  <strong className="text-zinc-800">TOEIC Part 7 (ETS):</strong>{' '}
+                  <code className="text-zinc-900">[Part 7]</code>,{' '}
+                  <code className="text-zinc-900">[Cụm Part 7: ...]</code>,{' '}
+                  <code className="text-zinc-900">[Đoạn Part 7: ... | 2cot]</code>,{' '}
+                  <code className="text-zinc-900">[ins:1]</code>,{' '}
+                  <code className="text-zinc-900">[Câu hỏi Part 7]</code>,{' '}
+                  <code className="text-zinc-900">[Kết thúc Part 7]</code>
                 </li>
                 <li>
                   <strong className="text-zinc-800">Canh lề &amp; Trang:</strong>{' '}
