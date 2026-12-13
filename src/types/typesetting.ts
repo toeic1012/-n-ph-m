@@ -198,6 +198,8 @@ export interface BookConfig {
   pageNumberStart?: number;
   customPageNumbers?: Record<number, string>;
   formatLabels?: Record<string, string>;
+  // ETS Footnote Glossary (WORDS bar)
+  footnoteWordsDivider?: boolean;
   // Cover Contact & QR Card
   coverSocialVisible?: boolean;
   coverFacebook?: string;
@@ -237,6 +239,7 @@ export type BlockType =
   | 'part7-passage'
   | 'part7-questions'
   | 'part7-end'
+  | 'footnote-words'
   | 'pagebreak';
 
 export interface BaseBlock {
@@ -451,6 +454,26 @@ export interface Part7EndBlock extends BaseBlock {
   text: string;
 }
 
+export interface FootnoteWordEntry {
+  term: string;
+  pos?: string;
+  ipa?: string;
+  meaning: string;
+  rawToken: string;
+}
+
+export interface FootnoteWordGroup {
+  questionNumber?: string;
+  entries: FootnoteWordEntry[];
+}
+
+export interface FootnoteWordsBlock extends BaseBlock {
+  type: 'footnote-words';
+  label: string;
+  groups: FootnoteWordGroup[];
+  rawLines: string[];
+}
+
 export interface PageBreakBlock extends BaseBlock {
   type: 'pagebreak';
   label?: string;
@@ -477,6 +500,7 @@ export type ManuscriptBlock =
   | Part7PassageBlock
   | Part7QuestionsBlock
   | Part7EndBlock
+  | FootnoteWordsBlock
   | PageBreakBlock;
 
 export interface ParsedManuscript {
@@ -497,6 +521,7 @@ export interface ParsedManuscript {
     parallels: number;
     part6Sets: number;
     part7Sets: number;
+    footnoteWords: number;
     words: number;
   };
 }
@@ -604,6 +629,10 @@ export type RenderedFragment =
   | {
       kind: 'part7-end';
       block: Part7EndBlock;
+    }
+  | {
+      kind: 'footnote-words';
+      block: FootnoteWordsBlock;
     }
   | {
       kind: 'pagebreak-marker';

@@ -5,6 +5,7 @@ import {
   ChapterBlock,
   ExampleBlock,
   FigureBlock,
+  FootnoteWordsBlock,
   FormulaBlock,
   HeadingBlock,
   ListBlock,
@@ -457,6 +458,22 @@ function estimateBlockBaseHeight(
     case 'part7-end': {
       const lines = wrapTextToLines(block.text, contentWidthMm - 10, config.fontSizePt * 0.94).length;
       return 10 + Math.max(1, lines) * (config.fontSizePt * 0.94 * 1.48 * PT_TO_MM) + 5;
+    }
+    case 'footnote-words': {
+      const flowWidthMm = Math.max(40, contentWidthMm - 24);
+      const flatText = block.groups
+        .map((g) => {
+          const prefix = g.questionNumber ? `${g.questionNumber} ` : '';
+          const body = g.entries
+            .map((e) =>
+              [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' ')
+            )
+            .join('   ');
+          return `${prefix}${body}`;
+        })
+        .join('    ');
+      const lines = wrapTextToLines(flatText, flowWidthMm, 8.2).length;
+      return 6 + Math.max(1, lines) * (8.2 * 1.55 * PT_TO_MM);
     }
     case 'pagebreak': {
       return 0;
@@ -1144,7 +1161,8 @@ export function paginateManuscript(
       block.type === 'part7-cluster' ||
       block.type === 'part7-passage' ||
       block.type === 'part7-questions' ||
-      block.type === 'part7-end';
+      block.type === 'part7-end' ||
+      block.type === 'footnote-words';
     const blockWidthForEst = isPart6Or7FullWidth ? rawContentWidthMm : contentWidthMm;
     const atomicHeight = estimateBlockBaseHeight(block, blockWidthForEst, config);
     auditStats.keepTogetherBlocks++;
@@ -1155,8 +1173,13 @@ export function paginateManuscript(
         : block.type === 'part7-cluster'
         ? 38
         : 0;
+    const isFootnoteBeforeBreak =
+      block.type === 'footnote-words' &&
+      (blocks[idx + 1]?.type === 'pagebreak' ||
+        page.usedHeightMm + atomicHeight <= availableHeightMm + 12);
     if (
       !isManualBreakOnly &&
+      !isFootnoteBeforeBreak &&
       page.fragments.length > 0 &&
       page.usedHeightMm + atomicHeight + extraKeepNextH > availableHeightMm
     ) {
@@ -1206,6 +1229,9 @@ export function paginateManuscript(
         break;
       case 'part7-end':
         page.fragments.push({ kind: 'part7-end', block: block as Part7EndBlock });
+        break;
+      case 'footnote-words':
+        page.fragments.push({ kind: 'footnote-words', block: block as FootnoteWordsBlock });
         break;
     }
     page.usedHeightMm += atomicHeight;

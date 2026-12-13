@@ -99,6 +99,10 @@ const SNIPPETS: { label: string; text: string }[] = [
     text: '[blank:139]',
   },
   {
+    label: '+ Từ vựng cuối trang',
+    text: '\n\n[Từ vựng cuối trang]\n1 | commission: ủy ban | conclude: kết luận | dam: đập nước\n3 | ensure (v): đảm bảo | release: phát hành, công bố\n',
+  },
+  {
     label: '+ Đổi màu chữ',
     text: ' [color:#1E3A5F]cụm từ đổi màu[/color] ',
   },
@@ -320,6 +324,12 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             {parsed.counts.part7Sets}
           </dd>
         </div>
+        <div className="py-1.5 flex justify-between">
+          <dt className="text-zinc-600">Từ vựng cuối trang (WORDS)</dt>
+          <dd className="font-mono tabular-nums font-semibold text-zinc-900">
+            {parsed.counts.footnoteWords}
+          </dd>
+        </div>
       </dl>
 
       <div className="mt-5 pt-4 border-t border-zinc-200">
@@ -373,6 +383,12 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             <code className="text-zinc-900">[Chữ ký:]</code>,{' '}
             <code className="text-zinc-900">[Câu hỏi Part 7]</code>,{' '}
             <code className="text-zinc-900">[Kết thúc Part 7]</code>
+          </li>
+          <li>
+            <strong className="text-zinc-800">Từ vựng cuối trang (ETS):</strong>{' '}
+            <code className="text-zinc-900">[Từ vựng cuối trang]</code> hoặc{' '}
+            <code className="text-zinc-900">[Words: TỪ VỰNG]</code> kèm{' '}
+            <code className="text-zinc-900">1 | term: nghĩa | term2: nghĩa</code> (tự neo sát đáy trang A4)
           </li>
           <li>
             <strong className="text-zinc-800">Canh lề &amp; Ngắt trang:</strong>{' '}
@@ -611,9 +627,9 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
                     </dd>
                   </div>
                   <div className="py-1 flex justify-between">
-                    <dt className="text-zinc-600">Song ngữ / Trắc nghiệm / P6 / P7</dt>
+                    <dt className="text-zinc-600">Song ngữ / TN / P6 / P7 / WORDS</dt>
                     <dd className="font-mono tabular-nums font-semibold text-zinc-900">
-                      {parsed.counts.parallels} / {parsed.counts.mcqs} / {parsed.counts.part6Sets} / {parsed.counts.part7Sets}
+                      {parsed.counts.parallels} / {parsed.counts.mcqs} / {parsed.counts.part6Sets} / {parsed.counts.part7Sets} / {parsed.counts.footnoteWords}
                     </dd>
                   </div>
                 </dl>
@@ -658,6 +674,12 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
                   <code className="text-zinc-900">[ins:1]</code>,{' '}
                   <code className="text-zinc-900">[Câu hỏi Part 7]</code>,{' '}
                   <code className="text-zinc-900">[Kết thúc Part 7]</code>
+                </li>
+                <li>
+                  <strong className="text-zinc-800">Từ vựng cuối trang:</strong>{' '}
+                  <code className="text-zinc-900">[Từ vựng cuối trang]</code> /{' '}
+                  <code className="text-zinc-900">[Words]</code> +{' '}
+                  <code className="text-zinc-900">1 | term: nghĩa</code>
                 </li>
                 <li>
                   <strong className="text-zinc-800">Canh lề &amp; Trang:</strong>{' '}

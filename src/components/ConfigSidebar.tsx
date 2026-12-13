@@ -1401,6 +1401,17 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
               />
               <span>Hiện số trang ở trang mở đầu chương</span>
             </label>
+            <label className="flex items-center gap-2 text-[11px] text-zinc-700 cursor-pointer select-none pt-0.5">
+              <input
+                type="checkbox"
+                checked={Boolean(config.footnoteWordsDivider)}
+                onChange={(e) =>
+                  onChange({ ...config, footnoteWordsDivider: e.target.checked })
+                }
+                className="rounded border-zinc-300 text-[#1E3A5F]"
+              />
+              <span>Hiện đường kẻ ngang trên khối Từ vựng cuối trang (WORDS)</span>
+            </label>
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 p-1 bg-zinc-100 rounded-lg">

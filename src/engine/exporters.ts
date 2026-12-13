@@ -2910,6 +2910,56 @@ th {
 .p7-q-quote { font-style: italic; margin: 4pt 0 5pt; }
 .p7-end-banner { margin: 12pt 0 8pt; border-top: 1.5pt solid ${primaryCol}; border-bottom: 1.5pt solid ${primaryCol}; background: ${boxBgCol}; padding: 8pt 12pt; text-align: center; font-weight: 700; font-size: ${Math.max(8.8, config.fontSizePt * 0.94)}pt; break-inside: avoid; }
 
+/* ETS Footnote Glossary / WORDS bar */
+.footnote-words-bar {
+  margin-top: 14pt;
+  margin-bottom: 4pt;
+  ${
+    config.footnoteWordsDivider
+      ? `border-top: 0.75pt solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#475569' : '#CBD5E1'}; padding-top: 7pt;`
+      : ''
+  }
+  display: flex;
+  align-items: flex-start;
+  gap: 8pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.footnote-words-pill {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 1pt;
+  border-radius: 999px;
+  background: transparent;
+  border: 0.9pt solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#1E293B' : primaryCol};
+  color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#111827' : primaryCol};
+  font-family: ${pairing.labelSansCss};
+  font-size: 7.3pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1.2pt 6pt;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.footnote-words-flow {
+  flex: 1;
+  min-width: 0;
+  font-size: 8.2pt;
+  line-height: 1.55;
+  text-align: left;
+  color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#475569'};
+}
+.fw-entry { margin-right: 7.5pt; }
+.fw-entry.fw-group-end { margin-right: 10pt; }
+.fw-entry.fw-last { margin-right: 0; }
+.fw-qwrap { white-space: nowrap; }
+.fw-qnum { font-weight: 700; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#000000' : primaryCol}; margin-right: 3.5pt; }
+.fw-term { font-weight: 700; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#111827' : '#0F172A'}; }
+.fw-pos { font-weight: 400; font-style: italic; font-size: 7.6pt; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2pt; }
+.fw-ipa { font-weight: 400; font-size: 7.6pt; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2pt; }
+.fw-meaning { font-weight: 400; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#475569'}; margin-left: 3.5pt; }
+
 .p6-opt-lbl {
   font-weight: 600;
   white-space: nowrap;
@@ -3500,6 +3550,42 @@ ${renderQCol(block.items.slice(splitIdx))}
       }
       case 'part7-end':
         return `  <section class="p7-end-banner">${escapeHtml(block.text)}</section>`;
+      case 'footnote-words': {
+        const parts: string[] = [];
+        const totalG = block.groups.length;
+        block.groups.forEach((g, gIdx) => {
+          const isLastG = gIdx === totalG - 1;
+          if (g.entries.length === 0 && g.questionNumber) {
+            parts.push(`<span class="fw-qnum">${escapeHtml(g.questionNumber)}</span>`);
+            return;
+          }
+          g.entries.forEach((e, eIdx) => {
+            const isFirstInG = eIdx === 0;
+            const isLastInG = eIdx === g.entries.length - 1;
+            const cls =
+              isLastG && isLastInG
+                ? 'fw-entry fw-last'
+                : isLastInG
+                ? 'fw-entry fw-group-end'
+                : 'fw-entry';
+            const termHtml = renderHtmlInline(e.term, ipaEnabled, monoCss);
+            const leadHtml =
+              isFirstInG && g.questionNumber
+                ? `<span class="fw-qwrap"><span class="fw-qnum">${escapeHtml(g.questionNumber)}</span><span class="fw-term">${termHtml}</span></span>`
+                : `<span class="fw-term">${termHtml}</span>`;
+            const posHtml = e.pos ? `<span class="fw-pos">${escapeHtml(e.pos)}</span>` : '';
+            const ipaHtml = e.ipa ? `<span class="fw-ipa">${escapeHtml(e.ipa)}</span>` : '';
+            const meanHtml = e.meaning
+              ? `<span class="fw-meaning">${renderHtmlInline(e.meaning, ipaEnabled, monoCss)}</span>`
+              : '';
+            parts.push(`<span class="${cls}">${leadHtml}${posHtml}${ipaHtml}${meanHtml}</span>`);
+          });
+        });
+        return `  <section class="footnote-words-bar">
+    <span class="footnote-words-pill">${escapeHtml(block.label || 'WORDS')}</span>
+    <div class="footnote-words-flow">${parts.join(' ')}</div>
+  </section>`;
+      }
       case 'pagebreak':
         return '  <div class="manual-page-break"></div>';
     }
@@ -4262,6 +4348,31 @@ ${renderLatexP7Col(block.items.slice(splitIdx))}
       case 'part7-end':
         body.push(`\\begin{center}\\textbf{${escapeLatex(block.text)}}\\end{center}`);
         break;
+      case 'footnote-words': {
+        const flow = block.groups
+          .map((g) => {
+            const qPrefix = g.questionNumber
+              ? `\\textbf{\\textcolor{primary}{${escapeLatex(g.questionNumber)}}}~`
+              : '';
+            const items = g.entries
+              .map((e) => {
+                const pos = e.pos ? ` \\textit{\\scriptsize ${escapeLatex(e.pos)}}` : '';
+                const ipa = e.ipa ? ` {\\scriptsize ${escapeLatex(e.ipa)}}` : '';
+                const mean = e.meaning ? ` ${renderLatexInline(e.meaning, ipaEnabled)}` : '';
+                return `\\textbf{${renderLatexInline(e.term, ipaEnabled)}}${pos}${ipa}${mean}`;
+              })
+              .join('\\hspace{8pt}');
+            return `${qPrefix}${items}`;
+          })
+          .join('\\hspace{11pt}');
+        const ruleLine = config.footnoteWordsDivider ? '\\noindent\\rule{\\textwidth}{0.4pt}\\\\[4pt]\n' : '';
+        body.push(
+          `\\vspace{10pt}\n${ruleLine}\\noindent\\fbox{\\scriptsize\\bfseries\\textcolor{primary}{${escapeLatex(
+            (block.label || 'WORDS').toUpperCase()
+          )}}}\\hspace{6pt}{\\footnotesize ${flow}}`
+        );
+        break;
+      }
       case 'pagebreak':
         body.push('\\clearpage');
         break;
@@ -4546,6 +4657,21 @@ export function generateStyledMarkdownExport(
       case 'part7-end':
         out.push(`[PART7-END] ${block.text}`);
         break;
+      case 'footnote-words': {
+        const summary = block.groups
+          .map((g) => {
+            const pfx = g.questionNumber ? `${g.questionNumber} ` : '';
+            const items = g.entries
+              .map((e) =>
+                [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' ')
+              )
+              .join('  ·  ');
+            return `${pfx}${items}`;
+          })
+          .join('   |   ');
+        out.push(`[FOOTNOTE-WORDS: ${block.label || 'WORDS'}] ${summary}`);
+        break;
+      }
       case 'pagebreak':
         out.push('[PAGE-BREAK]');
         break;
@@ -4799,6 +4925,21 @@ My design team is in the process of [blank:139] the plans for your living room. 
 - \`[Câu hỏi Part 7]\` hỗ trợ từ 2–5 câu hỏi, tự cân đối 2 cột (2→1+1, 3→2+1, 4→2+2, 5→3+2), căn chuẩn 3 trục ETS và tự nhận diện câu trích dẫn nằm riêng dòng trước \`(A)\` cho dạng chèn câu \`[1]–[4]\`.
 - \`[Kết thúc Part 7]\` (hoặc \`[Kết thúc đề]\`) in khung kết thúc chuẩn ETS: *"Stop! This is the end of the test..."*
 
+### 2.16. Khối Từ vựng lưu ý cuối trang (\`[Từ vựng cuối trang]\` / \`[Words]\` chuẩn ETS)
+\`\`\`text
+[Từ vựng cuối trang]
+1 | commission: ủy ban | conclude: kết luận | dam: đập nước
+3 | ensure (v): đảm bảo | release /rɪˈliːs/: phát hành, công bố
+7 | complaint: lời phàn nàn | overhead compartment: ngăn hành lý phía trên
+\`\`\`
+- **Tự động neo sát đáy trang A4 (Bottom-Anchored)**: Khối luôn được đẩy xuống chân trang hiện tại (ngay phía trên số trang) với khoảng đệm tối thiểu an toàn, hoàn toàn tương thích khi đặt ngay trước \`[Ngắt trang]\`.
+- **Tùy biến nhãn bo tròn**: Mặc định viết \`[Từ vựng cuối trang]\` hoặc \`[Words]\` sẽ hiển thị nhãn \`WORDS\`. Nếu muốn đổi chữ, thêm dấu hai chấm: \`[Từ vựng cuối trang: TỪ VỰNG]\` hoặc \`[Words: LƯU Ý]\`.
+- **Cú pháp linh hoạt**:
+  - Hỗ trợ có số câu hỏi ở đầu (\`1 | ...\`, \`147 | ...\`) hoặc không cần số câu (\`commission: ủy ban | conclude: kết luận\`).
+  - Phân tách các mục bằng dấu \`|\` hoặc \`;\`; phân tách từ và nghĩa bằng \`:\` hoặc \`=\` (hệ thống tự ẩn dấu \`:\` / \`=\` khi in và tự động in đậm từ tiếng Anh + chữ thường nghĩa tiếng Việt theo đúng luồng ngang liên tục của sách ETS).
+  - Hỗ trợ giữ gọn loại từ \`(n)\`, \`(v)\`, \`(adj)\`, phiên âm \`/.../\` và thẻ đổi màu nội tuyến \`[color:#HEX]...[/color]\`.
+- **Tùy chọn đường kẻ ngang**: Bật/tắt tại mục *Hiện đường kẻ ngang trên khối Từ vựng cuối trang (WORDS)* trong thanh Cấu hình bên trái (mặc định **Tắt** để tối giản chuẩn sách ETS).
+
 ---
 
 ## 3. CÚ PHÁP ĐỊNH DẠNG CHỮ NỘI TUYẾN (IN ĐẬM, IN NGHIÊNG, IPA, MÃ LỆNH & ĐỔI MÀU)
@@ -4926,6 +5067,14 @@ We would like to book one **Team Twelve** package for three nights.
 (D) Solo Studio
 
 [Kết thúc Part 7]
+\`\`\`
+
+### 4.4. Mẫu khối Từ vựng lưu ý cuối trang chuẩn ETS
+\`\`\`text
+[Từ vựng cuối trang]
+1 | commission: ủy ban | conclude: kết luận | dam: đập nước
+3 | ensure (v): đảm bảo | release /rɪˈliːs/: phát hành, công bố
+5 | itinerary: lịch trình | reimburse: hoàn tiền công tác
 \`\`\`
 `;
 }

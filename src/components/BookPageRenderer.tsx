@@ -23,6 +23,7 @@ import { alignmentToTag } from '../engine/manuscriptParser';
 import { computeSmartTableSizing, SmartTableSizing } from '../engine/tableSizing';
 import {
   BookConfig,
+  FootnoteWordsBlock,
   InternationalTemplateId,
   PageDimensionsMm,
   PaginatedPage,
@@ -14101,6 +14102,11 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         return <Part7EndView key={`${key}-${idx}`} block={frag.block} ctx={p7Ctx} />;
       }
 
+      case 'footnote-words': {
+        // Rendered in the dedicated bottom-anchored ETS WORDS zone below the flex-1 body area
+        return null;
+      }
+
       case 'pagebreak-marker': {
         if (isPrintMode || !canEdit) return null;
         return (
@@ -14127,6 +14133,244 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         );
       }
     }
+  };
+
+  const renderFootnoteWordsBlock = (
+    block: FootnoteWordsBlock,
+    keySuffix: string,
+    isFirstWordsBlock: boolean
+  ) => {
+    const key = block.id;
+    if (editing?.key === key) {
+      return (
+        <div key={`fw-edit-${key}-${keySuffix}`} style={{ width: '100%' }}>
+          {renderInlineEditorBox(editing)}
+        </div>
+      );
+    }
+
+    const isBwStyle = isBwPhotocopy || tpl === 'toeic-1012';
+    const pillBorderCol = isBwStyle ? '#1E293B' : primaryCol;
+    const pillTextCol = isBwStyle ? '#111827' : primaryCol;
+    const qNumCol = isBwStyle ? '#000000' : primaryCol;
+    const termCol = isBwStyle ? '#111827' : '#0F172A';
+    const metaCol = isBwStyle ? '#374151' : '#64748B';
+    const meaningCol = isBwStyle ? '#374151' : '#475569';
+    const dividerCol = isBwStyle ? '#475569' : '#CBD5E1';
+    const showDivider = Boolean(config.footnoteWordsDivider) && isFirstWordsBlock;
+
+    const openWordsEditor = (e: React.MouseEvent) => {
+      if (!canEdit || !onUpdateBlockLines) return;
+      startEdit(e, {
+        key,
+        title: block.label || 'WORDS',
+        body: block.rawLines.join('\n'),
+        fieldLabels: {
+          title: 'Nhãn bo tròn (mặc định: WORDS)',
+          body: 'Nội dung từ vựng (VD: 1 | commission: ủy ban | conclude: kết luận)',
+        },
+        multiline: true,
+        allowColorTag: true,
+        extraActions: [
+          {
+            label: 'Xóa khối',
+            danger: true,
+            title: 'Xóa khối từ vựng cuối trang này',
+            onClick: () => {
+              onUpdateBlockLines(block.lineStart, block.lineEnd, []);
+            },
+          },
+        ],
+        onSave: ({ title, body }) => {
+          const cleanLabel = (title ?? '').trim();
+          const headerLine =
+            !cleanLabel || cleanLabel.toUpperCase() === 'WORDS'
+              ? '[Từ vựng cuối trang]'
+              : `[Từ vựng cuối trang: ${cleanLabel}]`;
+          const bodyLines = body
+            .split('\n')
+            .map((l) => l.trimEnd())
+            .filter((l) => l.trim().length > 0);
+          onUpdateBlockLines(block.lineStart, block.lineEnd, [headerLine, ...bodyLines]);
+        },
+      });
+    };
+
+    const totalGroups = block.groups.length;
+
+    return (
+      <section
+        key={`fw-${key}-${keySuffix}`}
+        className={hoverEditClass}
+        title={canEdit ? 'Nhấp để sửa nhãn hoặc danh sách từ vựng cuối trang' : undefined}
+        onClick={openWordsEditor}
+        style={{
+          width: '100%',
+          marginTop: isFirstWordsBlock ? 0 : `${6 * effectiveScale}px`,
+          borderTop: showDivider ? `${0.75 * effectiveScale}px solid ${dividerCol}` : undefined,
+          paddingTop: showDivider ? `${8 * effectiveScale}px` : 0,
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: `${9 * effectiveScale}px`,
+          breakInside: 'avoid',
+          pageBreakInside: 'avoid',
+        }}
+      >
+        {/* Left column: Minimalist pill badge (WORDS) */}
+        <span
+          style={{
+            flexShrink: 0,
+            alignSelf: 'flex-start',
+            marginTop: `${1.5 * effectiveScale}px`,
+            borderRadius: '999px',
+            backgroundColor: 'transparent',
+            border: `${1 * effectiveScale}px solid ${pillBorderCol}`,
+            color: pillTextCol,
+            fontFamily: pairing.labelSansCss,
+            fontSize: pt(7.3),
+            fontWeight: 700,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            padding: `${1.5 * effectiveScale}px ${7 * effectiveScale}px`,
+            lineHeight: 1.2,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {block.label || 'WORDS'}
+        </span>
+
+        {/* Right column: Continuous horizontal inline flow */}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            fontFamily: pairing.bodyCss,
+            fontSize: pt(8.2),
+            lineHeight: 1.55,
+            textAlign: 'left',
+            color: meaningCol,
+          }}
+        >
+          {block.groups.map((group, gIdx) => {
+            const isLastGroup = gIdx === totalGroups - 1;
+            if (group.entries.length === 0 && group.questionNumber) {
+              return (
+                <React.Fragment key={`fwg-${gIdx}`}>
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      color: qNumCol,
+                      marginRight: isLastGroup ? 0 : `${11 * effectiveScale}px`,
+                    }}
+                  >
+                    {group.questionNumber}
+                  </span>
+                  {!isLastGroup && ' '}
+                </React.Fragment>
+              );
+            }
+
+            return group.entries.map((entry, eIdx) => {
+              const isFirstInGroup = eIdx === 0;
+              const isLastInGroup = eIdx === group.entries.length - 1;
+              const isVeryLast = isLastGroup && isLastInGroup;
+              const trailingGapPx = isVeryLast
+                ? 0
+                : isLastInGroup
+                ? 11.5 * effectiveScale
+                : 8.5 * effectiveScale;
+              const keepNumWithTerm = Boolean(
+                isFirstInGroup && group.questionNumber && entry.term.length <= 36
+              );
+
+              return (
+                <React.Fragment key={`fwg-${gIdx}-e-${eIdx}`}>
+                  <span style={{ marginRight: trailingGapPx > 0 ? `${trailingGapPx}px` : undefined }}>
+                    {isFirstInGroup && group.questionNumber ? (
+                      keepNumWithTerm ? (
+                        <span style={{ whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              color: qNumCol,
+                              marginRight: `${4 * effectiveScale}px`,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {group.questionNumber}
+                          </span>
+                          <span style={{ fontWeight: 700, color: termCol }}>
+                            {renderText(entry.term)}
+                          </span>
+                        </span>
+                      ) : (
+                        <>
+                          <span
+                            style={{
+                              fontWeight: 700,
+                              color: qNumCol,
+                              marginRight: `${4 * effectiveScale}px`,
+                              fontVariantNumeric: 'tabular-nums',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {group.questionNumber}
+                          </span>
+                          <span style={{ fontWeight: 700, color: termCol }}>
+                            {renderText(entry.term)}
+                          </span>
+                        </>
+                      )
+                    ) : (
+                      <span style={{ fontWeight: 700, color: termCol }}>
+                        {renderText(entry.term)}
+                      </span>
+                    )}
+                    {entry.pos && (
+                      <span
+                        style={{
+                          fontWeight: 400,
+                          fontStyle: 'italic',
+                          fontSize: pt(7.6),
+                          color: metaCol,
+                          marginLeft: `${2.5 * effectiveScale}px`,
+                        }}
+                      >
+                        {entry.pos}
+                      </span>
+                    )}
+                    {entry.ipa && (
+                      <span
+                        style={{
+                          fontWeight: 400,
+                          fontSize: pt(7.6),
+                          color: metaCol,
+                          marginLeft: `${2.5 * effectiveScale}px`,
+                        }}
+                      >
+                        {entry.ipa}
+                      </span>
+                    )}
+                    {entry.meaning && (
+                      <span
+                        style={{
+                          fontWeight: 400,
+                          color: meaningCol,
+                          marginLeft: `${4 * effectiveScale}px`,
+                        }}
+                      >
+                        {renderText(entry.meaning)}
+                      </span>
+                    )}
+                  </span>
+                  {!isVeryLast && ' '}
+                </React.Fragment>
+              );
+            });
+          })}
+        </div>
+      </section>
+    );
   };
 
   const isDedicatedCoverPage = page.kind === 'cover' && page.fragments.length === 0;
@@ -16004,7 +16248,8 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                     frag.kind === 'part7-cluster' ||
                     frag.kind === 'part7-passage' ||
                     frag.kind === 'part7-questions' ||
-                    frag.kind === 'part7-end'
+                    frag.kind === 'part7-end' ||
+                    frag.kind === 'footnote-words'
                   ) {
                     return renderFragment(frag, origIdx, isFirst);
                   }
@@ -16050,6 +16295,34 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               );
             })()}
           </div>
+
+          {/* ETS Footnote Glossary / WORDS bar — bottom-anchored above Running Footer */}
+          {(() => {
+            const footnoteWordFrags = page.fragments.filter(
+              (f): f is Extract<RenderedFragment, { kind: 'footnote-words' }> =>
+                f.kind === 'footnote-words'
+            );
+            if (footnoteWordFrags.length === 0) return null;
+            return (
+              <div
+                style={{
+                  flexShrink: 0,
+                  marginTop: 'auto',
+                  paddingTop: `${14 * effectiveScale}px`,
+                  marginBottom: `${3 * effectiveScale}px`,
+                  width: '100%',
+                }}
+              >
+                {footnoteWordFrags.map((fwFrag, fwIdx) =>
+                  renderFootnoteWordsBlock(
+                    fwFrag.block,
+                    `${page.pageNumber}-${fwIdx}`,
+                    fwIdx === 0
+                  )
+                )}
+              </div>
+            );
+          })()}
 
           {/* Thai Visual Cheat Sheet self-score strip on MCQ pages */}
           {tpl === 'th-cheatsheet' &&

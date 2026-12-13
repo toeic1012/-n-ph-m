@@ -3,6 +3,9 @@ import {
   ChapterBlock,
   ExampleBlock,
   FigureBlock,
+  FootnoteWordEntry,
+  FootnoteWordGroup,
+  FootnoteWordsBlock,
   FormulaBlock,
   HeadingBlock,
   ListBlock,
@@ -165,6 +168,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     parallels: 0,
     part6Sets: 0,
     part7Sets: 0,
+    footnoteWords: 0,
     words: 0,
   };
 
@@ -495,10 +499,120 @@ export function parseManuscript(rawText: string): ParsedManuscript {
   const isSpecialBracketTag = (line: string): boolean => {
     const t = line.trim();
     return (
-      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
+      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
         t
       ) || /^={3,}\s*$/.test(t)
     );
+  };
+
+  // Bracket-aware splitter for [Từ vựng cuối trang] / [Words] segments (splits on | or ; outside [...])
+  const splitGlossarySegments = (line: string): string[] => {
+    const parts: string[] = [];
+    let cur = '';
+    let depth = 0;
+    for (let k = 0; k < line.length; k++) {
+      const ch = line[k];
+      if (ch === '[') depth++;
+      else if (ch === ']' && depth > 0) depth--;
+      if (depth === 0 && (ch === '|' || ch === ';')) {
+        if (cur.trim()) parts.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    return parts;
+  };
+
+  // Bracket-aware splitter for a single term: meaning or term = meaning pair
+  const parseGlossaryEntry = (rawToken: string): FootnoteWordEntry => {
+    let depth = 0;
+    let sepIdx = -1;
+    for (let k = 0; k < rawToken.length; k++) {
+      const ch = rawToken[k];
+      if (ch === '[') depth++;
+      else if (ch === ']' && depth > 0) depth--;
+      if (depth === 0 && (ch === ':' || ch === '=')) {
+        sepIdx = k;
+        break;
+      }
+    }
+
+    let rawTerm = sepIdx >= 0 ? rawToken.slice(0, sepIdx).trim() : rawToken.trim();
+    const meaning = sepIdx >= 0 ? rawToken.slice(sepIdx + 1).trim() : '';
+
+    // Extract optional IPA (/.../) and POS ((n), (v), (adj), (adv), (phr), etc.) from term cleanly
+    let ipa: string | undefined;
+    let pos: string | undefined;
+
+    const ipaTagM = rawTerm.match(/(\[IPA:\s*[^\]]+\]|\/[^/\n]{1,40}\/)/);
+    if (ipaTagM) {
+      ipa = ipaTagM[1].trim();
+      rawTerm = rawTerm.replace(ipaTagM[0], ' ').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    const posM = rawTerm.match(
+      /\s*(\((?:n|v|adj|adv|phr|prep|conj|pron|interj|det|aux|idm|v\.|n\.|adj\.|adv\.|phr\.|prep\.|n\/v|v\/n|n,\s*v|v,\s*n)\))\s*$/i
+    );
+    if (posM) {
+      pos = posM[1].trim();
+      rawTerm = rawTerm.slice(0, posM.index).trim();
+    }
+
+    return {
+      term: rawTerm,
+      ...(pos ? { pos } : {}),
+      ...(ipa ? { ipa } : {}),
+      meaning,
+      rawToken: rawToken.trim(),
+    };
+  };
+
+  const parseFootnoteWordsLines = (lines: string[]): FootnoteWordGroup[] => {
+    const groups: FootnoteWordGroup[] = [];
+    let currentGroup: FootnoteWordGroup | null = null;
+
+    const ensureGroup = (qNum?: string): FootnoteWordGroup => {
+      if (qNum !== undefined) {
+        const g: FootnoteWordGroup = { questionNumber: qNum, entries: [] };
+        groups.push(g);
+        currentGroup = g;
+        return g;
+      }
+      if (!currentGroup) {
+        const g: FootnoteWordGroup = { entries: [] };
+        groups.push(g);
+        currentGroup = g;
+      }
+      return currentGroup;
+    };
+
+    const pureNumRe = /^(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)[.)]?$/;
+    const leadNumWithEntryRe = /^(\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)[.)]?\s+(.+)$/;
+
+    for (const rawLine of lines) {
+      const lt = rawLine.trim();
+      if (!lt) continue;
+      const segs = splitGlossarySegments(lt);
+      for (const seg of segs) {
+        const pureM = seg.match(pureNumRe);
+        if (pureM) {
+          ensureGroup(pureM[1].replace(/\s*[-–—]\s*/g, '–'));
+          continue;
+        }
+        const leadM = seg.match(leadNumWithEntryRe);
+        if (leadM && /[:=]/.test(leadM[2])) {
+          const g = ensureGroup(leadM[1].replace(/\s*[-–—]\s*/g, '–'));
+          g.entries.push(parseGlossaryEntry(leadM[2]));
+          continue;
+        }
+        const g = ensureGroup();
+        g.entries.push(parseGlossaryEntry(seg));
+      }
+    }
+
+    return groups.filter((g) => g.entries.length > 0);
   };
 
   // Inside [Đoạn Part 7], allow internal helper tags like [Nhãn: ...], [Tiêu đề: ...], [Web: ...], [Menu: ...], [Sao: ...], [Chữ ký: ...], [Đầu 2 cột], [Hộp đôi]
@@ -1385,6 +1499,73 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       blocks.push(block);
       lastWasHeading = false;
       i++;
+      continue;
+    }
+
+    // 0b-7. ETS Footnote Glossary / WORDS bar: [Từ vựng cuối trang], [Từ vựng cuối trang: TỪ VỰNG], [Words], [Words: LƯU Ý]
+    const footnoteWordsMatch = trimmed.match(
+      /^\[(?:Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words)(?:\s*:\s*(.*))?\]$/i
+    );
+    if (footnoteWordsMatch) {
+      const label = footnoteWordsMatch[1]?.trim() || 'WORDS';
+      i++;
+      const collected: string[] = [];
+      let lastLineIdx = blockStart;
+
+      while (i < n) {
+        const curr = rawLines[i];
+        const currTrim = curr.trim();
+        if (!currTrim) {
+          // Peek ahead: continue collecting if next non-blank line looks like a glossary entry (contains : or = or |) and isn't a block tag
+          let peek = i + 1;
+          while (peek < n && isBlank(rawLines[peek])) peek++;
+          if (peek < n) {
+            const nextT = rawLines[peek].trim();
+            if (
+              !isSpecialBracketTag(nextT) &&
+              !isChapterLine(nextT, peek) &&
+              !isH2Line(nextT) &&
+              !isH3Line(nextT) &&
+              !isMcqStart(nextT, peek) &&
+              !isPipeRow(nextT) &&
+              /[:=|]/.test(nextT)
+            ) {
+              i++;
+              continue;
+            }
+          }
+          break;
+        }
+        if (
+          isSpecialBracketTag(currTrim) ||
+          isChapterLine(currTrim, i) ||
+          isH2Line(currTrim) ||
+          isH3Line(currTrim) ||
+          isMcqStart(currTrim, i) ||
+          isPipeRow(currTrim)
+        ) {
+          break;
+        }
+        collected.push(currTrim);
+        lastLineIdx = i;
+        i++;
+      }
+
+      const groups = parseFootnoteWordsLines(collected);
+      const block: FootnoteWordsBlock = {
+        id: createId('footnote-words', ++blockSeq),
+        type: 'footnote-words',
+        chapterIndex: currentChapter,
+        label,
+        groups,
+        rawLines: collected,
+        lineStart: blockStart,
+        lineEnd: lastLineIdx,
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      counts.footnoteWords++;
+      lastWasHeading = false;
       continue;
     }
 
