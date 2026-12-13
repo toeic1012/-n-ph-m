@@ -2912,8 +2912,12 @@ th {
 
 /* ETS Footnote Glossary / WORDS bar */
 .footnote-words-bar {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   margin-top: 12pt;
   margin-bottom: 4pt;
+  padding-left: 1px;
   padding-right: 4px;
   padding-bottom: 6px;
   ${
@@ -2955,49 +2959,63 @@ th {
 .footnote-words-flow {
   flex: 1;
   min-width: 0;
-  font-size: 7.6pt;
-  line-height: 1.52;
-  text-align: ${config.footnoteWordsJustify !== false ? 'justify' : 'left'};
+  font-size: 7.5pt;
+  line-height: 1.48;
+  text-align: left;
+  word-spacing: normal;
   color: #334155;
 }
 .footnote-words-grid {
   display: grid;
-  row-gap: 3px;
+  row-gap: 3.5px;
   align-items: start;
   text-align: left;
+  word-spacing: normal;
   color: #334155;
 }
 .footnote-words-grid.fw-cols-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 16px;
-  font-size: 7.6pt;
-  line-height: 1.48;
+  font-size: 7.5pt;
+  line-height: 1.46;
 }
 .footnote-words-grid.fw-cols-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 11px;
-  font-size: 7.3pt;
-  line-height: 1.48;
+  font-size: 7.2pt;
+  line-height: 1.46;
 }
-.fw-qwrap { white-space: nowrap; }
+.fw-qcell {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  column-gap: 3.5px;
+  align-items: baseline;
+  min-width: 0;
+}
+.fw-qcell-body { min-width: 0; overflow-wrap: break-word; }
+.fw-entry { margin-right: 10px; }
+.fw-entry.fw-group-end { margin-right: 14px; }
+.fw-entry.fw-last { margin-right: 0; }
+.fw-nowrap { white-space: nowrap; }
 .fw-qnum {
   display: inline-block;
-  background: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#E2E8F0' : `color-mix(in srgb, ${primaryCol} 10%, transparent)`};
+  background: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#E2E8F0' : `color-mix(in srgb, ${primaryCol} 8%, transparent)`};
   color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#000000' : primaryCol};
-  border-radius: 3px;
+  border-radius: 2.5px;
   padding: 0 3.5px;
-  margin-right: 4px;
+  margin-right: 3.5px;
   font-weight: 700;
-  font-size: 7.2pt;
-  line-height: 1.38;
+  font-size: 7pt;
+  line-height: 1.3;
+  vertical-align: baseline;
+  white-space: nowrap;
 }
+.fw-qcell .fw-qnum { margin-right: 0; }
 .fw-term { font-weight: 700; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#111827' : '#0F172A'}; }
-.fw-eq { font-weight: 400; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#475569' : '#64748B'}; margin: 0 2.5px; }
+.fw-eq { font-weight: 400; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#475569' : '#64748B'}; }
 .fw-pos { font-weight: 400; font-style: italic; font-size: 0.92em; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2.5px; }
 .fw-ipa { font-weight: 400; font-size: 0.92em; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2.5px; }
-.fw-meaning { font-weight: 400; color: #334155; margin-left: 4px; }
-.fw-dot { color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#64748B' : '#94A3B8'}; margin: 0 5.5px; font-weight: 600; }
-.fw-pipe { color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#94A3B8' : '#CBD5E1'}; margin: 0 6px 0 9px; font-weight: 400; }
+.fw-meaning { font-weight: 400; color: #334155; margin-left: 1.5px; }
 
 .p6-opt-lbl {
   font-weight: 600;
@@ -3590,12 +3608,15 @@ ${renderQCol(block.items.slice(splitIdx))}
       case 'part7-end':
         return `  <section class="p7-end-banner">${escapeHtml(block.text)}</section>`;
       case 'footnote-words': {
-        const splitSynHtml = (term: string, qNum?: string): string => {
+        const renderEntryHtml = (
+          e: (typeof block.groups)[number]['entries'][number],
+          qNum?: string
+        ): string => {
           const syns: string[] = [];
           let cur = '';
           let d = 0;
-          for (let c = 0; c < term.length; c++) {
-            const ch = term[c];
+          for (let c = 0; c < e.term.length; c++) {
+            const ch = e.term[c];
             if (ch === '[') d++;
             else if (ch === ']' && d > 0) d--;
             if (d === 0 && ch === '=') {
@@ -3606,62 +3627,68 @@ ${renderQCol(block.items.slice(splitIdx))}
             }
           }
           if (cur.trim()) syns.push(cur.trim());
-          if (syns.length === 0) {
-            return qNum ? `<span class="fw-qnum">${escapeHtml(qNum)}</span>` : '';
-          }
-          const firstSeg = syns[0];
-          let firstHtml = '';
-          if (qNum) {
-            let spIdx = -1;
-            let bd = 0;
-            for (let c = 0; c < firstSeg.length; c++) {
-              const ch = firstSeg[c];
-              if (ch === '[') bd++;
-              else if (ch === ']' && bd > 0) bd--;
-              if (bd === 0 && /\s/.test(ch)) {
-                spIdx = c;
-                break;
-              }
-            }
-            const leadWord = spIdx >= 0 ? firstSeg.slice(0, spIdx) : firstSeg;
-            const restWords = spIdx >= 0 ? firstSeg.slice(spIdx) : '';
-            firstHtml = `<span class="fw-qwrap"><span class="fw-qnum">${escapeHtml(qNum)}</span><span class="fw-term">${renderHtmlInline(leadWord, ipaEnabled, monoCss)}</span></span>${
-              restWords ? `<span class="fw-term">${renderHtmlInline(restWords, ipaEnabled, monoCss)}</span>` : ''
-            }`;
-          } else {
-            firstHtml = `<span class="fw-term">${renderHtmlInline(firstSeg, ipaEnabled, monoCss)}</span>`;
-          }
-          const restHtml = syns
-            .slice(1)
-            .map(
-              (s) =>
-                `<span class="fw-eq">=</span><span class="fw-term">${renderHtmlInline(s, ipaEnabled, monoCss)}</span>`
-            )
-            .join('');
-          return firstHtml + restHtml;
-        };
 
-        const renderEntryHtml = (
-          e: (typeof block.groups)[number]['entries'][number],
-          qNum?: string
-        ): string => {
-          const leadHtml = splitSynHtml(e.term, qNum);
+          const qHtml = qNum ? `<span class="fw-qnum">${escapeHtml(qNum)}</span>` : '';
           const posHtml = e.pos ? `<span class="fw-pos">${escapeHtml(e.pos)}</span>` : '';
           const ipaHtml = e.ipa ? `<span class="fw-ipa">${escapeHtml(e.ipa)}</span>` : '';
           const meanHtml = e.meaning
-            ? `<span class="fw-meaning">${renderHtmlInline(e.meaning, ipaEnabled, monoCss)}</span>`
+            ? ` <span class="fw-meaning">${renderHtmlInline(e.meaning, ipaEnabled, monoCss)}</span>`
             : '';
-          return `${leadHtml}${posHtml}${ipaHtml}${meanHtml}`;
+
+          let termHtml = '';
+          if (syns.length === 0) {
+            termHtml = `${qHtml}${posHtml}${ipaHtml}`;
+          } else if (syns.length === 1) {
+            const single = syns[0];
+            if (single.length <= 42) {
+              termHtml = `<span class="fw-nowrap">${qHtml}<span class="fw-term">${renderHtmlInline(single, ipaEnabled, monoCss)}</span>${posHtml}${ipaHtml}</span>`;
+            } else {
+              termHtml = `${qHtml}<span class="fw-term">${renderHtmlInline(single, ipaEnabled, monoCss)}</span>${posHtml}${ipaHtml}`;
+            }
+          } else {
+            termHtml = syns
+              .map((s, sIdx) => {
+                const isFirst = sIdx === 0;
+                const isLast = sIdx === syns.length - 1;
+                const inner = `${isFirst ? qHtml : ''}<span class="fw-term">${renderHtmlInline(s, ipaEnabled, monoCss)}</span>${isLast ? `${posHtml}${ipaHtml}` : ''}`;
+                const wrapped = s.length <= 34 ? `<span class="fw-nowrap">${inner}</span>` : inner;
+                return isFirst ? wrapped : ` <span class="fw-eq">=</span> ${wrapped}`;
+              })
+              .join('');
+          }
+
+          return `${termHtml}${meanHtml}`;
         };
 
         const fwLayout = block.layout ?? 'inline';
         if (fwLayout === '2col' || fwLayout === '3col') {
+          const usePerQuestionCells =
+            block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length > 1;
           const cells: string[] = [];
-          block.groups.forEach((g) => {
-            g.entries.forEach((e, eIdx) => {
-              cells.push(`      <div>${renderEntryHtml(e, eIdx === 0 ? g.questionNumber : undefined)}</div>`);
+          if (usePerQuestionCells) {
+            block.groups.forEach((g) => {
+              const qBadge = g.questionNumber
+                ? `<span class="fw-qnum">${escapeHtml(g.questionNumber)}</span>`
+                : '';
+              const itemsHtml = g.entries
+                .map((e, eIdx) => {
+                  const isLast = eIdx === g.entries.length - 1;
+                  return `<span class="${isLast ? 'fw-entry fw-last' : 'fw-entry'}">${renderEntryHtml(e)}</span>`;
+                })
+                .join(' ');
+              cells.push(
+                `      <div class="fw-qcell"><div>${qBadge}</div><div class="fw-qcell-body">${itemsHtml}</div></div>`
+              );
             });
-          });
+          } else {
+            block.groups.forEach((g) => {
+              g.entries.forEach((e, eIdx) => {
+                cells.push(
+                  `      <div class="fw-qcell-body">${renderEntryHtml(e, eIdx === 0 ? g.questionNumber : undefined)}</div>`
+                );
+              });
+            });
+          }
           return `  <section class="footnote-words-bar fw-grid-mode">
     <div class="footnote-words-header"><span class="footnote-words-pill">${escapeHtml(block.label || 'WORDS')}</span></div>
     <div class="footnote-words-grid ${fwLayout === '3col' ? 'fw-cols-3' : 'fw-cols-2'}">
@@ -3675,21 +3702,23 @@ ${cells.join('\n')}
         block.groups.forEach((g, gIdx) => {
           const isLastG = gIdx === totalG - 1;
           if (g.entries.length === 0 && g.questionNumber) {
-            parts.push(`<span class="fw-qnum">${escapeHtml(g.questionNumber)}</span>`);
-            if (!isLastG) parts.push('<span class="fw-pipe">|</span>');
+            parts.push(
+              `<span class="${isLastG ? 'fw-entry fw-last' : 'fw-entry fw-group-end'}"><span class="fw-qnum">${escapeHtml(g.questionNumber)}</span></span>`
+            );
             return;
           }
           g.entries.forEach((e, eIdx) => {
             const isFirstInG = eIdx === 0;
             const isLastInG = eIdx === g.entries.length - 1;
             const isVeryLast = isLastG && isLastInG;
-            const entryHtml = renderEntryHtml(e, isFirstInG ? g.questionNumber : undefined);
-            const sepHtml = isVeryLast
-              ? ''
+            const cls = isVeryLast
+              ? 'fw-entry fw-last'
               : isLastInG
-              ? '<span class="fw-pipe">|</span>'
-              : '<span class="fw-dot">·</span>';
-            parts.push(`${entryHtml}${sepHtml}`);
+              ? 'fw-entry fw-group-end'
+              : 'fw-entry';
+            parts.push(
+              `<span class="${cls}">${renderEntryHtml(e, isFirstInG ? g.questionNumber : undefined)}</span>`
+            );
           });
         });
         return `  <section class="footnote-words-bar">
@@ -4463,7 +4492,7 @@ ${renderLatexP7Col(block.items.slice(splitIdx))}
         const flow = block.groups
           .map((g) => {
             const qPrefix = g.questionNumber
-              ? `\\textbf{\\textcolor{primary}{[${escapeLatex(g.questionNumber)}]}}~`
+              ? `\\textbf{\\textcolor{primary}{${escapeLatex(g.questionNumber)}}}~`
               : '';
             const items = g.entries
               .map((e) => {
@@ -4476,18 +4505,18 @@ ${renderLatexP7Col(block.items.slice(splitIdx))}
                   .join(' = ');
                 return `${termTex}${pos}${ipa}${mean}`;
               })
-              .join(' \\textperiodcentered\\ ');
+              .join('\\hspace{9pt}');
             return `${qPrefix}${items}`;
           })
-          .join(' \\,|\\, ');
+          .join('\\hspace{13pt}');
         const ruleLine =
           config.footnoteWordsDivider !== false
             ? '\\noindent\\rule{\\textwidth}{0.4pt}\\\\[4pt]\n'
             : '';
         body.push(
-          `\\vspace{10pt}\n${ruleLine}\\noindent\\fbox{\\scriptsize\\bfseries\\textcolor{primary}{${escapeLatex(
+          `\\vspace{10pt}\n${ruleLine}\\begin{raggedright}\\noindent\\fbox{\\scriptsize\\bfseries\\textcolor{primary}{${escapeLatex(
             (block.label || 'WORDS').toUpperCase()
-          )}}}\\hspace{6pt}{\\scriptsize ${flow}}`
+          )}}}\\hspace{6pt}{\\scriptsize ${flow}}\\end{raggedright}`
         );
         break;
       }
@@ -5059,7 +5088,7 @@ My design team is in the process of [blank:139] the plans for your living room. 
   - Hệ thống **chỉ tách từ tiếng Anh và nghĩa tiếng Việt tại dấu hai chấm \`:\` đầu tiên**, giữ nguyên mọi dấu \`:\` phụ nằm trong phần nghĩa tiếng Việt (ví dụ \`(unoccupied: còn trống)\`).
   - Dấu \`=\` **luôn được giữ nguyên là ký hiệu từ đồng nghĩa** bên trong cụm từ tiếng Anh (ví dụ \`stack = pile (v)\`, \`(re)pave = surface (v)\`).
   - Tự động nhận diện từ loại ở cuối cụm tiếng Anh như \`(n)\`, \`(v)\`, \`(adj)\`, \`(adv)\`, \`(prep)\`, \`(conj)\`, \`(phr)\`, \`(idm)\`, \`(n/v)\` và phiên âm \`/.../\` để hiển thị in nghiêng mảnh tách biệt.
-- **Tùy chọn hiển thị**: Bật/tắt đường kẻ ngang mảnh và canh đều 2 bên (\`justify\`) ngay trên thanh Cấu hình bên trái hoặc khi nhấp vào khối.
+- **Tùy chọn hiển thị**: Bật/tắt đường kẻ ngang mảnh ngay trên thanh Cấu hình bên trái hoặc khi nhấp vào khối (toàn bộ danh sách tự canh trái tự nhiên chuẩn sách ETS, không kéo giãn chữ).
 
 ---
 

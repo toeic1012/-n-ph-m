@@ -463,45 +463,46 @@ function estimateBlockBaseHeight(
       const layout = block.layout ?? 'inline';
       if (layout === '2col' || layout === '3col') {
         const cols = layout === '3col' ? 3 : 2;
-        const fontPt = layout === '3col' ? 7.3 : 7.6;
-        const colW = Math.max(26, (contentWidthMm - (cols - 1) * 4.5 - 2) / cols);
-        const flatEntries: string[] = [];
-        for (const g of block.groups) {
-          g.entries.forEach((e, idx) => {
-            const pfx = idx === 0 && g.questionNumber ? `${g.questionNumber} ` : '';
-            flatEntries.push(
-              `${pfx}${[e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' ')}`
+        const fontPt = layout === '3col' ? 7.2 : 7.5;
+        const hasNumbered = block.groups.some((g) => Boolean(g.questionNumber));
+        const colW = Math.max(24, (contentWidthMm - (cols - 1) * 4.5 - 2) / cols - (hasNumbered ? 6 : 0));
+        const cellTexts: string[] = hasNumbered
+          ? block.groups.map((g) =>
+              g.entries
+                .map((e) => [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' '))
+                .join('   ')
+            )
+          : block.groups.flatMap((g) =>
+              g.entries.map((e) => [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' '))
             );
-          });
-        }
-        const rows = Math.ceil(flatEntries.length / cols);
+        const rows = Math.ceil(cellTexts.length / cols);
         let gridH = 0;
         for (let r = 0; r < rows; r++) {
           let maxRowLines = 1;
           for (let c = 0; c < cols; c++) {
-            const txt = flatEntries[r * cols + c];
+            const txt = cellTexts[r * cols + c];
             if (!txt) continue;
             const lCount = wrapTextToLines(txt, colW, fontPt).length;
             if (lCount > maxRowLines) maxRowLines = lCount;
           }
-          gridH += maxRowLines * (fontPt * 1.48 * PT_TO_MM) + 1.0;
+          gridH += maxRowLines * (fontPt * 1.46 * PT_TO_MM) + 1.0;
         }
         return 11 + gridH;
       }
       const flowWidthMm = Math.max(40, contentWidthMm - 22);
       const flatText = block.groups
         .map((g) => {
-          const prefix = g.questionNumber ? `[${g.questionNumber}] ` : '';
+          const prefix = g.questionNumber ? `${g.questionNumber} ` : '';
           const body = g.entries
             .map((e) =>
               [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' ')
             )
-            .join(' · ');
+            .join('   ');
           return `${prefix}${body}`;
         })
-        .join(' | ');
-      const lines = wrapTextToLines(flatText, flowWidthMm, 7.6).length;
-      return 8 + Math.max(1, lines) * (7.6 * 1.52 * PT_TO_MM);
+        .join('    ');
+      const lines = wrapTextToLines(flatText, flowWidthMm, 7.5).length;
+      return 8 + Math.max(1, lines) * (7.5 * 1.48 * PT_TO_MM);
     }
     case 'pagebreak': {
       return 0;
