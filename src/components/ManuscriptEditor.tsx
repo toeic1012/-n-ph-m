@@ -100,7 +100,7 @@ const SNIPPETS: { label: string; text: string }[] = [
   },
   {
     label: '+ Từ vựng cuối trang',
-    text: '\n\n[Từ vựng cuối trang]\n1 | commission: ủy ban | conclude: kết luận | dam: đập nước\n3 | ensure (v): đảm bảo | release: phát hành, công bố\n',
+    text: '\n\n[Từ vựng cuối trang: TỪ VỰNG]\n4 | occupy (v): chiếm chỗ, ngồi vào (unoccupied: còn trống)\n10 | stack = pile (v): xếp chồng lên nhau | surround = encircle = enclose (v): bao quanh, vây quanh\n',
   },
   {
     label: '+ Đổi màu chữ',
@@ -386,9 +386,11 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
           </li>
           <li>
             <strong className="text-zinc-800">Từ vựng cuối trang (ETS):</strong>{' '}
-            <code className="text-zinc-900">[Từ vựng cuối trang]</code> hoặc{' '}
-            <code className="text-zinc-900">[Words: TỪ VỰNG]</code> kèm{' '}
-            <code className="text-zinc-900">1 | term: nghĩa | term2: nghĩa</code> (tự neo sát đáy trang A4)
+            <code className="text-zinc-900">[Từ vựng cuối trang: TỪ VỰNG]</code> (hoặc thêm{' '}
+            <code className="text-zinc-900">| 2cot</code> /{' '}
+            <code className="text-zinc-900">| 3cot</code>); tách từ–nghĩa bằng dấu{' '}
+            <code className="text-zinc-900">:</code> đầu tiên, giữ nguyên dấu đồng nghĩa{' '}
+            <code className="text-zinc-900">=</code>
           </li>
           <li>
             <strong className="text-zinc-800">Canh lề &amp; Ngắt trang:</strong>{' '}
@@ -677,9 +679,9 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
                 </li>
                 <li>
                   <strong className="text-zinc-800">Từ vựng cuối trang:</strong>{' '}
-                  <code className="text-zinc-900">[Từ vựng cuối trang]</code> /{' '}
-                  <code className="text-zinc-900">[Words]</code> +{' '}
-                  <code className="text-zinc-900">1 | term: nghĩa</code>
+                  <code className="text-zinc-900">[Từ vựng cuối trang: TỪ VỰNG | 2cot]</code>, tách bằng{' '}
+                  <code className="text-zinc-900">:</code> đầu tiên (giữ{' '}
+                  <code className="text-zinc-900">=</code> đồng nghĩa)
                 </li>
                 <li>
                   <strong className="text-zinc-800">Canh lề &amp; Trang:</strong>{' '}

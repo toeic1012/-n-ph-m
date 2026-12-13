@@ -200,6 +200,7 @@ export interface BookConfig {
   formatLabels?: Record<string, string>;
   // ETS Footnote Glossary (WORDS bar)
   footnoteWordsDivider?: boolean;
+  footnoteWordsJustify?: boolean;
   // Cover Contact & QR Card
   coverSocialVisible?: boolean;
   coverFacebook?: string;
@@ -467,9 +468,12 @@ export interface FootnoteWordGroup {
   entries: FootnoteWordEntry[];
 }
 
+export type FootnoteWordsLayout = 'inline' | '2col' | '3col';
+
 export interface FootnoteWordsBlock extends BaseBlock {
   type: 'footnote-words';
   label: string;
+  layout?: FootnoteWordsLayout;
   groups: FootnoteWordGroup[];
   rawLines: string[];
 }

@@ -6,6 +6,7 @@ import {
   FootnoteWordEntry,
   FootnoteWordGroup,
   FootnoteWordsBlock,
+  FootnoteWordsLayout,
   FormulaBlock,
   HeadingBlock,
   ListBlock,
@@ -499,7 +500,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
   const isSpecialBracketTag = (line: string): boolean => {
     const t = line.trim();
     return (
-      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
+      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:|\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
         t
       ) || /^={3,}\s*$/.test(t)
     );
@@ -525,7 +526,8 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     return parts;
   };
 
-  // Bracket-aware splitter for a single term: meaning or term = meaning pair
+  // Bracket-aware splitter for a single term: meaning pair.
+  // CRITICAL: ONLY split on the FIRST ':' outside [...]. '=' is ALWAYS a synonym connector inside the English term.
   const parseGlossaryEntry = (rawToken: string): FootnoteWordEntry => {
     let depth = 0;
     let sepIdx = -1;
@@ -533,7 +535,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       const ch = rawToken[k];
       if (ch === '[') depth++;
       else if (ch === ']' && depth > 0) depth--;
-      if (depth === 0 && (ch === ':' || ch === '=')) {
+      if (depth === 0 && ch === ':') {
         sepIdx = k;
         break;
       }
@@ -542,22 +544,31 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     let rawTerm = sepIdx >= 0 ? rawToken.slice(0, sepIdx).trim() : rawToken.trim();
     const meaning = sepIdx >= 0 ? rawToken.slice(sepIdx + 1).trim() : '';
 
-    // Extract optional IPA (/.../) and POS ((n), (v), (adj), (adv), (phr), etc.) from term cleanly
+    // Extract optional IPA ([IPA: ...] or /.../) and trailing POS ((n), (v), (adj), (adv), (prep), (conj), (phr), (idm), (n/v), ...) cleanly
     let ipa: string | undefined;
     let pos: string | undefined;
 
-    const ipaTagM = rawTerm.match(/(\[IPA:\s*[^\]]+\]|\/[^/\n]{1,40}\/)/);
+    const ipaTagM = rawTerm.match(/(\[IPA:\s*[^\]]+\]|(?:^|\s)(\/[^/\s)][^/\n]{0,38}\/)(?=\s|$))/);
     if (ipaTagM) {
-      ipa = ipaTagM[1].trim();
+      ipa = (ipaTagM[2] || ipaTagM[1]).trim();
       rawTerm = rawTerm.replace(ipaTagM[0], ' ').replace(/\s{2,}/g, ' ').trim();
     }
 
     const posM = rawTerm.match(
-      /\s*(\((?:n|v|adj|adv|phr|prep|conj|pron|interj|det|aux|idm|v\.|n\.|adj\.|adv\.|phr\.|prep\.|n\/v|v\/n|n,\s*v|v,\s*n)\))\s*$/i
+      /\s*(\((?:n|v|adj|adv|phr|prep|conj|pron|interj|det|aux|idm|v\.|n\.|adj\.|adv\.|phr\.|prep\.|conj\.|idm\.|n\/v|v\/n|n\/adj|adj\/n|v\/adj|adj\/v|adj\/adv|n,\s*v|v,\s*n)\))\s*$/i
     );
     if (posM) {
       pos = posM[1].trim();
       rawTerm = rawTerm.slice(0, posM.index).trim();
+    }
+
+    // Re-check IPA in case IPA appeared right before POS (already extracted above) or right after POS
+    if (!ipa) {
+      const trailingIpaM = rawTerm.match(/(\[IPA:\s*[^\]]+\]|(?:^|\s)(\/[^/\s)][^/\n]{0,38}\/)(?=\s|$))/);
+      if (trailingIpaM) {
+        ipa = (trailingIpaM[2] || trailingIpaM[1]).trim();
+        rawTerm = rawTerm.replace(trailingIpaM[0], ' ').replace(/\s{2,}/g, ' ').trim();
+      }
     }
 
     return {
@@ -602,7 +613,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
           continue;
         }
         const leadM = seg.match(leadNumWithEntryRe);
-        if (leadM && /[:=]/.test(leadM[2])) {
+        if (leadM && /:/.test(leadM[2])) {
           const g = ensureGroup(leadM[1].replace(/\s*[-–—]\s*/g, '–'));
           g.entries.push(parseGlossaryEntry(leadM[2]));
           continue;
@@ -1502,12 +1513,50 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       continue;
     }
 
-    // 0b-7. ETS Footnote Glossary / WORDS bar: [Từ vựng cuối trang], [Từ vựng cuối trang: TỪ VỰNG], [Words], [Words: LƯU Ý]
+    // 0b-7. ETS Footnote Glossary / WORDS bar:
+    // [Từ vựng cuối trang], [Từ vựng cuối trang: TỪ VỰNG], [Từ vựng cuối trang: TỪ VỰNG | 2cot], [Words | 3cot]
     const footnoteWordsMatch = trimmed.match(
-      /^\[(?:Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words)(?:\s*:\s*(.*))?\]$/i
+      /^\[(?:Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words)([^\]]*)\]$/i
     );
-    if (footnoteWordsMatch) {
-      const label = footnoteWordsMatch[1]?.trim() || 'WORDS';
+    const footnoteRest = (footnoteWordsMatch?.[1] ?? '').trim();
+    if (
+      footnoteWordsMatch &&
+      (footnoteRest === '' || footnoteRest.startsWith(':') || footnoteRest.startsWith('|'))
+    ) {
+      let label = 'WORDS';
+      let layout: FootnoteWordsLayout = 'inline';
+
+      const parseLayoutDirective = (token: string): FootnoteWordsLayout | null => {
+        const clean = token.trim().toLowerCase();
+        if (/^(?:2\s*c(?:ộ|o)t|2\s*col(?:s|umns?)?)$/.test(clean)) return '2col';
+        if (/^(?:3\s*c(?:ộ|o)t|3\s*col(?:s|umns?)?)$/.test(clean)) return '3col';
+        if (/^(?:ngang|inline|1\s*c(?:ộ|o)t|1\s*col)$/.test(clean)) return 'inline';
+        return null;
+      };
+
+      if (footnoteRest.startsWith(':')) {
+        const parts = footnoteRest.slice(1).split('|').map((p) => p.trim());
+        const remainingLabelParts: string[] = [];
+        for (const p of parts) {
+          if (!p) continue;
+          const dir = parseLayoutDirective(p);
+          if (dir) {
+            layout = dir;
+          } else {
+            remainingLabelParts.push(p);
+          }
+        }
+        if (remainingLabelParts.length > 0) {
+          label = remainingLabelParts.join(' | ');
+        }
+      } else if (footnoteRest.startsWith('|')) {
+        const parts = footnoteRest.slice(1).split('|').map((p) => p.trim());
+        for (const p of parts) {
+          const dir = parseLayoutDirective(p);
+          if (dir) layout = dir;
+        }
+      }
+
       i++;
       const collected: string[] = [];
       let lastLineIdx = blockStart;
@@ -1516,7 +1565,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
         const curr = rawLines[i];
         const currTrim = curr.trim();
         if (!currTrim) {
-          // Peek ahead: continue collecting if next non-blank line looks like a glossary entry (contains : or = or |) and isn't a block tag
+          // Peek ahead: continue collecting if next non-blank line looks like a glossary entry (contains : or |) and isn't a block tag
           let peek = i + 1;
           while (peek < n && isBlank(rawLines[peek])) peek++;
           if (peek < n) {
@@ -1528,7 +1577,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
               !isH3Line(nextT) &&
               !isMcqStart(nextT, peek) &&
               !isPipeRow(nextT) &&
-              /[:=|]/.test(nextT)
+              /[:|]/.test(nextT)
             ) {
               i++;
               continue;
@@ -1557,6 +1606,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
         type: 'footnote-words',
         chapterIndex: currentChapter,
         label,
+        layout,
         groups,
         rawLines: collected,
         lineStart: blockStart,

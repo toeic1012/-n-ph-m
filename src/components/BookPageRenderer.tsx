@@ -24,6 +24,7 @@ import { computeSmartTableSizing, SmartTableSizing } from '../engine/tableSizing
 import {
   BookConfig,
   FootnoteWordsBlock,
+  FootnoteWordsLayout,
   InternationalTemplateId,
   PageDimensionsMm,
   PaginatedPage,
@@ -14141,23 +14142,168 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
     isFirstWordsBlock: boolean
   ) => {
     const key = block.id;
+    const activeLayout: FootnoteWordsLayout = block.layout ?? 'inline';
+    const showDividerSetting = config.footnoteWordsDivider !== false;
+    const justifySetting = config.footnoteWordsJustify !== false;
+
+    const buildHeaderLine = (rawLabel: string, layout: FootnoteWordsLayout): string => {
+      const cleanLabel = rawLabel.trim();
+      const isDefaultLabel = !cleanLabel || cleanLabel.toUpperCase() === 'WORDS';
+      const suffix = layout === '2col' ? ' | 2cot' : layout === '3col' ? ' | 3cot' : '';
+      if (isDefaultLabel) {
+        return suffix ? `[Từ vựng cuối trang${suffix}]` : '[Từ vựng cuối trang]';
+      }
+      return `[Từ vựng cuối trang: ${cleanLabel}${suffix}]`;
+    };
+
+    const applyLayoutSwitch = (nextLayout: FootnoteWordsLayout) => {
+      if (!onUpdateBlockLines) return;
+      const currentLabel = editing?.key === key ? (editing.title ?? block.label) : block.label;
+      const currentBody = editing?.key === key ? editing.body : block.rawLines.join('\n');
+      const bodyLines = currentBody
+        .split('\n')
+        .map((l) => l.trimEnd())
+        .filter((l) => l.trim().length > 0);
+      onUpdateBlockLines(block.lineStart, block.lineEnd, [
+        buildHeaderLine(currentLabel, nextLayout),
+        ...bodyLines,
+      ]);
+    };
+
     if (editing?.key === key) {
       return (
         <div key={`fw-edit-${key}-${keySuffix}`} style={{ width: '100%' }}>
+          {/* Quick layout & display switcher bar */}
+          <div
+            className="no-print mb-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
+            style={{ fontFamily: pairing.labelSansCss }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-1">
+              <span className="font-semibold text-slate-600 mr-1">Bố cục:</span>
+              {(
+                [
+                  { id: 'inline', label: 'Dàn ngang' },
+                  { id: '2col', label: 'Chia 2 cột' },
+                  { id: '3col', label: 'Chia 3 cột' },
+                ] as { id: FootnoteWordsLayout; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => applyLayoutSwitch(opt.id)}
+                  className={`px-2 py-0.5 rounded font-medium border transition-colors cursor-pointer ${
+                    activeLayout === opt.id
+                      ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {onUpdateConfig && (
+              <div className="flex items-center gap-2 text-[10.5px]">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ footnoteWordsDivider: !showDividerSetting })}
+                  className={`px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                    showDividerSetting
+                      ? 'bg-blue-50 text-[#1E3A5F] border-blue-200 font-medium'
+                      : 'bg-white text-slate-500 border-slate-200'
+                  }`}
+                >
+                  Đường kẻ: {showDividerSetting ? 'Bật' : 'Tắt'}
+                </button>
+                {activeLayout === 'inline' && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ footnoteWordsJustify: !justifySetting })}
+                    className={`px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                      justifySetting
+                        ? 'bg-blue-50 text-[#1E3A5F] border-blue-200 font-medium'
+                        : 'bg-white text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    Canh đều: {justifySetting ? 'Bật' : 'Tắt'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           {renderInlineEditorBox(editing)}
         </div>
       );
     }
 
+    const hexToSoftRgba = (hex: string, alpha = 0.1): string => {
+      const clean = hex.replace('#', '').trim();
+      if (clean.length === 3) {
+        const r = parseInt(clean[0] + clean[0], 16);
+        const g = parseInt(clean[1] + clean[1], 16);
+        const b = parseInt(clean[2] + clean[2], 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+      } else if (clean.length === 6) {
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+      }
+      return `rgba(30, 58, 95, ${alpha})`;
+    };
+
+    const splitTermSynonyms = (term: string): string[] => {
+      const parts: string[] = [];
+      let cur = '';
+      let depth = 0;
+      for (let c = 0; c < term.length; c++) {
+        const ch = term[c];
+        if (ch === '[') depth++;
+        else if (ch === ']' && depth > 0) depth--;
+        if (depth === 0 && ch === '=') {
+          parts.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      parts.push(cur.trim());
+      return parts.filter((p) => p.length > 0);
+    };
+
+    const splitFirstWordOutsideTags = (segment: string): { first: string; rest: string } => {
+      let depth = 0;
+      for (let c = 0; c < segment.length; c++) {
+        const ch = segment[c];
+        if (ch === '[') depth++;
+        else if (ch === ']' && depth > 0) depth--;
+        if (depth === 0 && /\s/.test(ch)) {
+          return {
+            first: segment.slice(0, c),
+            rest: segment.slice(c),
+          };
+        }
+      }
+      return { first: segment, rest: '' };
+    };
+
     const isBwStyle = isBwPhotocopy || tpl === 'toeic-1012';
     const pillBorderCol = isBwStyle ? '#1E293B' : primaryCol;
     const pillTextCol = isBwStyle ? '#111827' : primaryCol;
+    const qNumBg = isBwStyle ? '#E2E8F0' : hexToSoftRgba(primaryCol, 0.1);
     const qNumCol = isBwStyle ? '#000000' : primaryCol;
     const termCol = isBwStyle ? '#111827' : '#0F172A';
+    const eqCol = isBwStyle ? '#475569' : '#64748B';
     const metaCol = isBwStyle ? '#374151' : '#64748B';
-    const meaningCol = isBwStyle ? '#374151' : '#475569';
-    const dividerCol = isBwStyle ? '#475569' : '#CBD5E1';
-    const showDivider = Boolean(config.footnoteWordsDivider) && isFirstWordsBlock;
+    const meaningCol = '#334155';
+    const dotSepCol = isBwStyle ? '#64748B' : '#94A3B8';
+    const pipeSepCol = isBwStyle ? '#94A3B8' : '#CBD5E1';
+    const dividerCol = isBwStyle ? '#64748B' : '#CBD5E1';
+    const showDivider = showDividerSetting && isFirstWordsBlock;
 
     const openWordsEditor = (e: React.MouseEvent) => {
       if (!canEdit || !onUpdateBlockLines) return;
@@ -14167,7 +14313,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         body: block.rawLines.join('\n'),
         fieldLabels: {
           title: 'Nhãn bo tròn (mặc định: WORDS)',
-          body: 'Nội dung từ vựng (VD: 1 | commission: ủy ban | conclude: kết luận)',
+          body: 'Nội dung từ vựng (VD: 10 | stack = pile (v): xếp chồng | occupy (v): chiếm chỗ)',
         },
         multiline: true,
         allowColorTag: true,
@@ -14182,72 +14328,267 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
           },
         ],
         onSave: ({ title, body }) => {
-          const cleanLabel = (title ?? '').trim();
-          const headerLine =
-            !cleanLabel || cleanLabel.toUpperCase() === 'WORDS'
-              ? '[Từ vựng cuối trang]'
-              : `[Từ vựng cuối trang: ${cleanLabel}]`;
           const bodyLines = body
             .split('\n')
             .map((l) => l.trimEnd())
             .filter((l) => l.trim().length > 0);
-          onUpdateBlockLines(block.lineStart, block.lineEnd, [headerLine, ...bodyLines]);
+          onUpdateBlockLines(block.lineStart, block.lineEnd, [
+            buildHeaderLine(title ?? '', activeLayout),
+            ...bodyLines,
+          ]);
         },
       });
     };
 
+    const renderQuestionBadge = (qNum: string) => (
+      <span
+        style={{
+          display: 'inline-block',
+          backgroundColor: qNumBg,
+          color: qNumCol,
+          borderRadius: `${3 * effectiveScale}px`,
+          padding: `0 ${3.5 * effectiveScale}px`,
+          marginRight: `${4 * effectiveScale}px`,
+          fontWeight: 700,
+          fontSize: pt(7.2),
+          lineHeight: 1.38,
+          fontVariantNumeric: 'tabular-nums',
+          verticalAlign: 'baseline',
+        }}
+      >
+        {qNum}
+      </span>
+    );
+
+    const renderTermWithSynonyms = (
+      term: string,
+      qNum?: string,
+      keyPrefix = 't'
+    ): React.ReactNode => {
+      const synParts = splitTermSynonyms(term);
+      if (synParts.length === 0) {
+        return qNum ? renderQuestionBadge(qNum) : null;
+      }
+
+      const firstSeg = synParts[0];
+      const restSyns = synParts.slice(1);
+
+      const renderFirstSeg = () => {
+        if (!qNum) {
+          return (
+            <span style={{ fontWeight: 700, color: termCol }}>
+              {renderText(firstSeg)}
+            </span>
+          );
+        }
+        const { first, rest } = splitFirstWordOutsideTags(firstSeg);
+        return (
+          <>
+            <span style={{ whiteSpace: 'nowrap' }}>
+              {renderQuestionBadge(qNum)}
+              <span style={{ fontWeight: 700, color: termCol }}>
+                {renderText(first)}
+              </span>
+            </span>
+            {rest && (
+              <span style={{ fontWeight: 700, color: termCol }}>
+                {renderText(rest)}
+              </span>
+            )}
+          </>
+        );
+      };
+
+      return (
+        <>
+          {renderFirstSeg()}
+          {restSyns.map((syn, sIdx) => (
+            <React.Fragment key={`${keyPrefix}-s-${sIdx}`}>
+              <span
+                style={{
+                  fontWeight: 400,
+                  color: eqCol,
+                  margin: `0 ${2.5 * effectiveScale}px`,
+                }}
+              >
+                =
+              </span>
+              <span style={{ fontWeight: 700, color: termCol }}>
+                {renderText(syn)}
+              </span>
+            </React.Fragment>
+          ))}
+        </>
+      );
+    };
+
+    const renderEntryDetails = (
+      entry: FootnoteWordsBlock['groups'][number]['entries'][number],
+      qNum: string | undefined,
+      keyPrefix: string
+    ) => (
+      <>
+        {renderTermWithSynonyms(entry.term, qNum, keyPrefix)}
+        {entry.pos && (
+          <span
+            style={{
+              fontWeight: 400,
+              fontStyle: 'italic',
+              fontSize: '0.92em',
+              color: metaCol,
+              marginLeft: `${2.5 * effectiveScale}px`,
+            }}
+          >
+            {entry.pos}
+          </span>
+        )}
+        {entry.ipa && (
+          <span
+            style={{
+              fontWeight: 400,
+              fontSize: '0.92em',
+              color: metaCol,
+              marginLeft: `${2.5 * effectiveScale}px`,
+            }}
+          >
+            {entry.ipa}
+          </span>
+        )}
+        {entry.meaning && (
+          <span
+            style={{
+              fontWeight: 400,
+              color: meaningCol,
+              marginLeft: `${4 * effectiveScale}px`,
+            }}
+          >
+            {renderText(entry.meaning)}
+          </span>
+        )}
+      </>
+    );
+
+    const pillBadgeNode = (
+      <span
+        style={{
+          flexShrink: 0,
+          alignSelf: 'flex-start',
+          marginTop: activeLayout === 'inline' ? `${1.2 * effectiveScale}px` : 0,
+          borderRadius: '999px',
+          backgroundColor: 'transparent',
+          border: `${0.9 * effectiveScale}px solid ${pillBorderCol}`,
+          color: pillTextCol,
+          fontFamily: pairing.labelSansCss,
+          fontSize: pt(6.8),
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          letterSpacing: '0.04em',
+          padding: `${1.5 * effectiveScale}px ${8 * effectiveScale}px`,
+          lineHeight: 1.2,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {block.label || 'WORDS'}
+      </span>
+    );
+
+    // 2-Column or 3-Column Grid Layout for vocabulary-heavy pages
+    if (activeLayout === '2col' || activeLayout === '3col') {
+      const colCount = activeLayout === '3col' ? 3 : 2;
+      const flatCells: {
+        qNum?: string;
+        entry: FootnoteWordsBlock['groups'][number]['entries'][number];
+        cellKey: string;
+      }[] = [];
+      block.groups.forEach((group, gIdx) => {
+        group.entries.forEach((entry, eIdx) => {
+          flatCells.push({
+            qNum: eIdx === 0 ? group.questionNumber : undefined,
+            entry,
+            cellKey: `fwc-${gIdx}-${eIdx}`,
+          });
+        });
+      });
+
+      return (
+        <section
+          key={`fw-${key}-${keySuffix}`}
+          className={hoverEditClass}
+          title={canEdit ? 'Nhấp để đổi bố cục (Dàn ngang / 2 cột / 3 cột) hoặc sửa từ vựng' : undefined}
+          onClick={openWordsEditor}
+          style={{
+            width: '100%',
+            marginTop: isFirstWordsBlock ? 0 : `${6 * effectiveScale}px`,
+            borderTop: showDivider ? `${0.75 * effectiveScale}px solid ${dividerCol}` : undefined,
+            paddingTop: showDivider ? `${7 * effectiveScale}px` : 0,
+            paddingRight: `${4 * effectiveScale}px`,
+            paddingBottom: `${6 * effectiveScale}px`,
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+          }}
+        >
+          <div style={{ marginBottom: `${5 * effectiveScale}px`, display: 'flex', alignItems: 'center' }}>
+            {pillBadgeNode}
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+              columnGap: `${(colCount === 3 ? 11 : 16) * effectiveScale}px`,
+              rowGap: `${3 * effectiveScale}px`,
+              alignItems: 'start',
+              fontFamily: pairing.bodyCss,
+              fontSize: pt(colCount === 3 ? 7.3 : 7.6),
+              lineHeight: 1.48,
+              textAlign: 'left',
+              color: meaningCol,
+            }}
+          >
+            {flatCells.map((cell) => (
+              <div key={cell.cellKey} style={{ minWidth: 0, overflowWrap: 'break-word' }}>
+                {renderEntryDetails(cell.entry, cell.qNum, cell.cellKey)}
+              </div>
+            ))}
+          </div>
+        </section>
+      );
+    }
+
+    // Default: Continuous Horizontal Inline Flow (ETS book style)
     const totalGroups = block.groups.length;
 
     return (
       <section
         key={`fw-${key}-${keySuffix}`}
         className={hoverEditClass}
-        title={canEdit ? 'Nhấp để sửa nhãn hoặc danh sách từ vựng cuối trang' : undefined}
+        title={canEdit ? 'Nhấp để đổi bố cục (Dàn ngang / 2 cột / 3 cột) hoặc sửa từ vựng' : undefined}
         onClick={openWordsEditor}
         style={{
           width: '100%',
           marginTop: isFirstWordsBlock ? 0 : `${6 * effectiveScale}px`,
           borderTop: showDivider ? `${0.75 * effectiveScale}px solid ${dividerCol}` : undefined,
-          paddingTop: showDivider ? `${8 * effectiveScale}px` : 0,
+          paddingTop: showDivider ? `${7 * effectiveScale}px` : 0,
+          paddingRight: `${4 * effectiveScale}px`,
+          paddingBottom: `${6 * effectiveScale}px`,
           display: 'flex',
           alignItems: 'flex-start',
-          gap: `${9 * effectiveScale}px`,
+          gap: `${10 * effectiveScale}px`,
           breakInside: 'avoid',
           pageBreakInside: 'avoid',
         }}
       >
-        {/* Left column: Minimalist pill badge (WORDS) */}
-        <span
-          style={{
-            flexShrink: 0,
-            alignSelf: 'flex-start',
-            marginTop: `${1.5 * effectiveScale}px`,
-            borderRadius: '999px',
-            backgroundColor: 'transparent',
-            border: `${1 * effectiveScale}px solid ${pillBorderCol}`,
-            color: pillTextCol,
-            fontFamily: pairing.labelSansCss,
-            fontSize: pt(7.3),
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            padding: `${1.5 * effectiveScale}px ${7 * effectiveScale}px`,
-            lineHeight: 1.2,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {block.label || 'WORDS'}
-        </span>
+        {/* Left column: Compact pill badge (WORDS / TỪ VỰNG) */}
+        {pillBadgeNode}
 
-        {/* Right column: Continuous horizontal inline flow */}
+        {/* Right column: Crisp horizontal inline flow */}
         <div
           style={{
             flex: 1,
             minWidth: 0,
             fontFamily: pairing.bodyCss,
-            fontSize: pt(8.2),
-            lineHeight: 1.55,
-            textAlign: 'left',
+            fontSize: pt(7.6),
+            lineHeight: 1.52,
+            textAlign: justifySetting ? 'justify' : 'left',
             color: meaningCol,
           }}
         >
@@ -14256,16 +14597,18 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             if (group.entries.length === 0 && group.questionNumber) {
               return (
                 <React.Fragment key={`fwg-${gIdx}`}>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      color: qNumCol,
-                      marginRight: isLastGroup ? 0 : `${11 * effectiveScale}px`,
-                    }}
-                  >
-                    {group.questionNumber}
-                  </span>
-                  {!isLastGroup && ' '}
+                  {renderQuestionBadge(group.questionNumber)}
+                  {!isLastGroup && (
+                    <span
+                      style={{
+                        color: pipeSepCol,
+                        margin: `0 ${6 * effectiveScale}px 0 ${8 * effectiveScale}px`,
+                        fontWeight: 400,
+                      }}
+                    >
+                      |
+                    </span>
+                  )}
                 </React.Fragment>
               );
             }
@@ -14274,95 +14617,38 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               const isFirstInGroup = eIdx === 0;
               const isLastInGroup = eIdx === group.entries.length - 1;
               const isVeryLast = isLastGroup && isLastInGroup;
-              const trailingGapPx = isVeryLast
-                ? 0
-                : isLastInGroup
-                ? 11.5 * effectiveScale
-                : 8.5 * effectiveScale;
-              const keepNumWithTerm = Boolean(
-                isFirstInGroup && group.questionNumber && entry.term.length <= 36
-              );
 
               return (
                 <React.Fragment key={`fwg-${gIdx}-e-${eIdx}`}>
-                  <span style={{ marginRight: trailingGapPx > 0 ? `${trailingGapPx}px` : undefined }}>
-                    {isFirstInGroup && group.questionNumber ? (
-                      keepNumWithTerm ? (
-                        <span style={{ whiteSpace: 'nowrap' }}>
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              color: qNumCol,
-                              marginRight: `${4 * effectiveScale}px`,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            {group.questionNumber}
-                          </span>
-                          <span style={{ fontWeight: 700, color: termCol }}>
-                            {renderText(entry.term)}
-                          </span>
-                        </span>
-                      ) : (
-                        <>
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              color: qNumCol,
-                              marginRight: `${4 * effectiveScale}px`,
-                              fontVariantNumeric: 'tabular-nums',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {group.questionNumber}
-                          </span>
-                          <span style={{ fontWeight: 700, color: termCol }}>
-                            {renderText(entry.term)}
-                          </span>
-                        </>
-                      )
+                  {renderEntryDetails(
+                    entry,
+                    isFirstInGroup ? group.questionNumber : undefined,
+                    `fwg-${gIdx}-e-${eIdx}`
+                  )}
+                  {!isVeryLast &&
+                    (isLastInGroup ? (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          color: pipeSepCol,
+                          margin: `0 ${6 * effectiveScale}px 0 ${9 * effectiveScale}px`,
+                          fontWeight: 400,
+                        }}
+                      >
+                        |
+                      </span>
                     ) : (
-                      <span style={{ fontWeight: 700, color: termCol }}>
-                        {renderText(entry.term)}
-                      </span>
-                    )}
-                    {entry.pos && (
                       <span
+                        aria-hidden="true"
                         style={{
-                          fontWeight: 400,
-                          fontStyle: 'italic',
-                          fontSize: pt(7.6),
-                          color: metaCol,
-                          marginLeft: `${2.5 * effectiveScale}px`,
+                          color: dotSepCol,
+                          margin: `0 ${5.5 * effectiveScale}px`,
+                          fontWeight: 600,
                         }}
                       >
-                        {entry.pos}
+                        ·
                       </span>
-                    )}
-                    {entry.ipa && (
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          fontSize: pt(7.6),
-                          color: metaCol,
-                          marginLeft: `${2.5 * effectiveScale}px`,
-                        }}
-                      >
-                        {entry.ipa}
-                      </span>
-                    )}
-                    {entry.meaning && (
-                      <span
-                        style={{
-                          fontWeight: 400,
-                          color: meaningCol,
-                          marginLeft: `${4 * effectiveScale}px`,
-                        }}
-                      >
-                        {renderText(entry.meaning)}
-                      </span>
-                    )}
-                  </span>
+                    ))}
                   {!isVeryLast && ' '}
                 </React.Fragment>
               );

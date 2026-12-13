@@ -2912,53 +2912,92 @@ th {
 
 /* ETS Footnote Glossary / WORDS bar */
 .footnote-words-bar {
-  margin-top: 14pt;
+  margin-top: 12pt;
   margin-bottom: 4pt;
+  padding-right: 4px;
+  padding-bottom: 6px;
   ${
-    config.footnoteWordsDivider
-      ? `border-top: 0.75pt solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#475569' : '#CBD5E1'}; padding-top: 7pt;`
+    config.footnoteWordsDivider !== false
+      ? `border-top: 0.75px solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#64748B' : '#CBD5E1'}; padding-top: 7px;`
       : ''
   }
   display: flex;
   align-items: flex-start;
-  gap: 8pt;
+  gap: 10px;
   break-inside: avoid;
   page-break-inside: avoid;
+}
+.footnote-words-bar.fw-grid-mode {
+  display: block;
+}
+.footnote-words-header {
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
 }
 .footnote-words-pill {
   flex-shrink: 0;
   align-self: flex-start;
-  margin-top: 1pt;
+  margin-top: 1px;
   border-radius: 999px;
   background: transparent;
-  border: 0.9pt solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#1E293B' : primaryCol};
+  border: 0.9px solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#1E293B' : primaryCol};
   color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#111827' : primaryCol};
   font-family: ${pairing.labelSansCss};
-  font-size: 7.3pt;
+  font-size: 6.8pt;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 1.2pt 6pt;
+  padding: 1.5px 8px;
   line-height: 1.2;
   white-space: nowrap;
 }
 .footnote-words-flow {
   flex: 1;
   min-width: 0;
-  font-size: 8.2pt;
-  line-height: 1.55;
-  text-align: left;
-  color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#475569'};
+  font-size: 7.6pt;
+  line-height: 1.52;
+  text-align: ${config.footnoteWordsJustify !== false ? 'justify' : 'left'};
+  color: #334155;
 }
-.fw-entry { margin-right: 7.5pt; }
-.fw-entry.fw-group-end { margin-right: 10pt; }
-.fw-entry.fw-last { margin-right: 0; }
+.footnote-words-grid {
+  display: grid;
+  row-gap: 3px;
+  align-items: start;
+  text-align: left;
+  color: #334155;
+}
+.footnote-words-grid.fw-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  font-size: 7.6pt;
+  line-height: 1.48;
+}
+.footnote-words-grid.fw-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 11px;
+  font-size: 7.3pt;
+  line-height: 1.48;
+}
 .fw-qwrap { white-space: nowrap; }
-.fw-qnum { font-weight: 700; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#000000' : primaryCol}; margin-right: 3.5pt; }
+.fw-qnum {
+  display: inline-block;
+  background: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#E2E8F0' : `color-mix(in srgb, ${primaryCol} 10%, transparent)`};
+  color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#000000' : primaryCol};
+  border-radius: 3px;
+  padding: 0 3.5px;
+  margin-right: 4px;
+  font-weight: 700;
+  font-size: 7.2pt;
+  line-height: 1.38;
+}
 .fw-term { font-weight: 700; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#111827' : '#0F172A'}; }
-.fw-pos { font-weight: 400; font-style: italic; font-size: 7.6pt; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2pt; }
-.fw-ipa { font-weight: 400; font-size: 7.6pt; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2pt; }
-.fw-meaning { font-weight: 400; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#475569'}; margin-left: 3.5pt; }
+.fw-eq { font-weight: 400; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#475569' : '#64748B'}; margin: 0 2.5px; }
+.fw-pos { font-weight: 400; font-style: italic; font-size: 0.92em; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2.5px; }
+.fw-ipa { font-weight: 400; font-size: 0.92em; color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#374151' : '#64748B'}; margin-left: 2.5px; }
+.fw-meaning { font-weight: 400; color: #334155; margin-left: 4px; }
+.fw-dot { color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#64748B' : '#94A3B8'}; margin: 0 5.5px; font-weight: 600; }
+.fw-pipe { color: ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#94A3B8' : '#CBD5E1'}; margin: 0 6px 0 9px; font-weight: 400; }
 
 .p6-opt-lbl {
   font-weight: 600;
@@ -3551,34 +3590,106 @@ ${renderQCol(block.items.slice(splitIdx))}
       case 'part7-end':
         return `  <section class="p7-end-banner">${escapeHtml(block.text)}</section>`;
       case 'footnote-words': {
+        const splitSynHtml = (term: string, qNum?: string): string => {
+          const syns: string[] = [];
+          let cur = '';
+          let d = 0;
+          for (let c = 0; c < term.length; c++) {
+            const ch = term[c];
+            if (ch === '[') d++;
+            else if (ch === ']' && d > 0) d--;
+            if (d === 0 && ch === '=') {
+              if (cur.trim()) syns.push(cur.trim());
+              cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+          if (cur.trim()) syns.push(cur.trim());
+          if (syns.length === 0) {
+            return qNum ? `<span class="fw-qnum">${escapeHtml(qNum)}</span>` : '';
+          }
+          const firstSeg = syns[0];
+          let firstHtml = '';
+          if (qNum) {
+            let spIdx = -1;
+            let bd = 0;
+            for (let c = 0; c < firstSeg.length; c++) {
+              const ch = firstSeg[c];
+              if (ch === '[') bd++;
+              else if (ch === ']' && bd > 0) bd--;
+              if (bd === 0 && /\s/.test(ch)) {
+                spIdx = c;
+                break;
+              }
+            }
+            const leadWord = spIdx >= 0 ? firstSeg.slice(0, spIdx) : firstSeg;
+            const restWords = spIdx >= 0 ? firstSeg.slice(spIdx) : '';
+            firstHtml = `<span class="fw-qwrap"><span class="fw-qnum">${escapeHtml(qNum)}</span><span class="fw-term">${renderHtmlInline(leadWord, ipaEnabled, monoCss)}</span></span>${
+              restWords ? `<span class="fw-term">${renderHtmlInline(restWords, ipaEnabled, monoCss)}</span>` : ''
+            }`;
+          } else {
+            firstHtml = `<span class="fw-term">${renderHtmlInline(firstSeg, ipaEnabled, monoCss)}</span>`;
+          }
+          const restHtml = syns
+            .slice(1)
+            .map(
+              (s) =>
+                `<span class="fw-eq">=</span><span class="fw-term">${renderHtmlInline(s, ipaEnabled, monoCss)}</span>`
+            )
+            .join('');
+          return firstHtml + restHtml;
+        };
+
+        const renderEntryHtml = (
+          e: (typeof block.groups)[number]['entries'][number],
+          qNum?: string
+        ): string => {
+          const leadHtml = splitSynHtml(e.term, qNum);
+          const posHtml = e.pos ? `<span class="fw-pos">${escapeHtml(e.pos)}</span>` : '';
+          const ipaHtml = e.ipa ? `<span class="fw-ipa">${escapeHtml(e.ipa)}</span>` : '';
+          const meanHtml = e.meaning
+            ? `<span class="fw-meaning">${renderHtmlInline(e.meaning, ipaEnabled, monoCss)}</span>`
+            : '';
+          return `${leadHtml}${posHtml}${ipaHtml}${meanHtml}`;
+        };
+
+        const fwLayout = block.layout ?? 'inline';
+        if (fwLayout === '2col' || fwLayout === '3col') {
+          const cells: string[] = [];
+          block.groups.forEach((g) => {
+            g.entries.forEach((e, eIdx) => {
+              cells.push(`      <div>${renderEntryHtml(e, eIdx === 0 ? g.questionNumber : undefined)}</div>`);
+            });
+          });
+          return `  <section class="footnote-words-bar fw-grid-mode">
+    <div class="footnote-words-header"><span class="footnote-words-pill">${escapeHtml(block.label || 'WORDS')}</span></div>
+    <div class="footnote-words-grid ${fwLayout === '3col' ? 'fw-cols-3' : 'fw-cols-2'}">
+${cells.join('\n')}
+    </div>
+  </section>`;
+        }
+
         const parts: string[] = [];
         const totalG = block.groups.length;
         block.groups.forEach((g, gIdx) => {
           const isLastG = gIdx === totalG - 1;
           if (g.entries.length === 0 && g.questionNumber) {
             parts.push(`<span class="fw-qnum">${escapeHtml(g.questionNumber)}</span>`);
+            if (!isLastG) parts.push('<span class="fw-pipe">|</span>');
             return;
           }
           g.entries.forEach((e, eIdx) => {
             const isFirstInG = eIdx === 0;
             const isLastInG = eIdx === g.entries.length - 1;
-            const cls =
-              isLastG && isLastInG
-                ? 'fw-entry fw-last'
-                : isLastInG
-                ? 'fw-entry fw-group-end'
-                : 'fw-entry';
-            const termHtml = renderHtmlInline(e.term, ipaEnabled, monoCss);
-            const leadHtml =
-              isFirstInG && g.questionNumber
-                ? `<span class="fw-qwrap"><span class="fw-qnum">${escapeHtml(g.questionNumber)}</span><span class="fw-term">${termHtml}</span></span>`
-                : `<span class="fw-term">${termHtml}</span>`;
-            const posHtml = e.pos ? `<span class="fw-pos">${escapeHtml(e.pos)}</span>` : '';
-            const ipaHtml = e.ipa ? `<span class="fw-ipa">${escapeHtml(e.ipa)}</span>` : '';
-            const meanHtml = e.meaning
-              ? `<span class="fw-meaning">${renderHtmlInline(e.meaning, ipaEnabled, monoCss)}</span>`
-              : '';
-            parts.push(`<span class="${cls}">${leadHtml}${posHtml}${ipaHtml}${meanHtml}</span>`);
+            const isVeryLast = isLastG && isLastInG;
+            const entryHtml = renderEntryHtml(e, isFirstInG ? g.questionNumber : undefined);
+            const sepHtml = isVeryLast
+              ? ''
+              : isLastInG
+              ? '<span class="fw-pipe">|</span>'
+              : '<span class="fw-dot">·</span>';
+            parts.push(`${entryHtml}${sepHtml}`);
           });
         });
         return `  <section class="footnote-words-bar">
@@ -4352,24 +4463,31 @@ ${renderLatexP7Col(block.items.slice(splitIdx))}
         const flow = block.groups
           .map((g) => {
             const qPrefix = g.questionNumber
-              ? `\\textbf{\\textcolor{primary}{${escapeLatex(g.questionNumber)}}}~`
+              ? `\\textbf{\\textcolor{primary}{[${escapeLatex(g.questionNumber)}]}}~`
               : '';
             const items = g.entries
               .map((e) => {
                 const pos = e.pos ? ` \\textit{\\scriptsize ${escapeLatex(e.pos)}}` : '';
                 const ipa = e.ipa ? ` {\\scriptsize ${escapeLatex(e.ipa)}}` : '';
                 const mean = e.meaning ? ` ${renderLatexInline(e.meaning, ipaEnabled)}` : '';
-                return `\\textbf{${renderLatexInline(e.term, ipaEnabled)}}${pos}${ipa}${mean}`;
+                const termTex = e.term
+                  .split('=')
+                  .map((p) => `\\textbf{${renderLatexInline(p.trim(), ipaEnabled)}}`)
+                  .join(' = ');
+                return `${termTex}${pos}${ipa}${mean}`;
               })
-              .join('\\hspace{8pt}');
+              .join(' \\textperiodcentered\\ ');
             return `${qPrefix}${items}`;
           })
-          .join('\\hspace{11pt}');
-        const ruleLine = config.footnoteWordsDivider ? '\\noindent\\rule{\\textwidth}{0.4pt}\\\\[4pt]\n' : '';
+          .join(' \\,|\\, ');
+        const ruleLine =
+          config.footnoteWordsDivider !== false
+            ? '\\noindent\\rule{\\textwidth}{0.4pt}\\\\[4pt]\n'
+            : '';
         body.push(
           `\\vspace{10pt}\n${ruleLine}\\noindent\\fbox{\\scriptsize\\bfseries\\textcolor{primary}{${escapeLatex(
             (block.label || 'WORDS').toUpperCase()
-          )}}}\\hspace{6pt}{\\footnotesize ${flow}}`
+          )}}}\\hspace{6pt}{\\scriptsize ${flow}}`
         );
         break;
       }
@@ -4927,18 +5045,21 @@ My design team is in the process of [blank:139] the plans for your living room. 
 
 ### 2.16. Khối Từ vựng lưu ý cuối trang (\`[Từ vựng cuối trang]\` / \`[Words]\` chuẩn ETS)
 \`\`\`text
-[Từ vựng cuối trang]
-1 | commission: ủy ban | conclude: kết luận | dam: đập nước
-3 | ensure (v): đảm bảo | release /rɪˈliːs/: phát hành, công bố
-7 | complaint: lời phàn nàn | overhead compartment: ngăn hành lý phía trên
+[Từ vựng cuối trang: TỪ VỰNG]
+4 | occupy (v): chiếm chỗ, ngồi vào (unoccupied: còn trống)
+10 | stack = pile (v): xếp chồng lên nhau | surround = encircle = enclose (v): bao quanh, vây quanh
 \`\`\`
-- **Tự động neo sát đáy trang A4 (Bottom-Anchored)**: Khối luôn được đẩy xuống chân trang hiện tại (ngay phía trên số trang) với khoảng đệm tối thiểu an toàn, hoàn toàn tương thích khi đặt ngay trước \`[Ngắt trang]\`.
-- **Tùy biến nhãn bo tròn**: Mặc định viết \`[Từ vựng cuối trang]\` hoặc \`[Words]\` sẽ hiển thị nhãn \`WORDS\`. Nếu muốn đổi chữ, thêm dấu hai chấm: \`[Từ vựng cuối trang: TỪ VỰNG]\` hoặc \`[Words: LƯU Ý]\`.
-- **Cú pháp linh hoạt**:
-  - Hỗ trợ có số câu hỏi ở đầu (\`1 | ...\`, \`147 | ...\`) hoặc không cần số câu (\`commission: ủy ban | conclude: kết luận\`).
-  - Phân tách các mục bằng dấu \`|\` hoặc \`;\`; phân tách từ và nghĩa bằng \`:\` hoặc \`=\` (hệ thống tự ẩn dấu \`:\` / \`=\` khi in và tự động in đậm từ tiếng Anh + chữ thường nghĩa tiếng Việt theo đúng luồng ngang liên tục của sách ETS).
-  - Hỗ trợ giữ gọn loại từ \`(n)\`, \`(v)\`, \`(adj)\`, phiên âm \`/.../\` và thẻ đổi màu nội tuyến \`[color:#HEX]...[/color]\`.
-- **Tùy chọn đường kẻ ngang**: Bật/tắt tại mục *Hiện đường kẻ ngang trên khối Từ vựng cuối trang (WORDS)* trong thanh Cấu hình bên trái (mặc định **Tắt** để tối giản chuẩn sách ETS).
+- **Tự động neo sát đáy trang A4 (Bottom-Anchored)**: Khối luôn được đẩy xuống chân trang hiện tại (ngay phía trên số trang) kèm đường kẻ ngang mảnh tách biệt và khoảng đệm an toàn không chạm lề A4, hoàn toàn tương thích khi đặt ngay trước \`[Ngắt trang]\`.
+- **Tùy biến nhãn & 3 chế độ bố cục (Dàn ngang / 2 cột / 3 cột)**:
+  - Dàn ngang liên tục (mặc định): \`[Từ vựng cuối trang]\` (nhãn \`WORDS\`) hoặc \`[Từ vựng cuối trang: TỪ VỰNG]\`.
+  - Chia 2 cột dọc cho trang nhiều từ: \`[Từ vựng cuối trang: TỪ VỰNG | 2cot]\` hoặc \`[Words | 2cot]\`.
+  - Chia 3 cột siêu gọn: \`[Từ vựng cuối trang: TỪ VỰNG | 3cot]\` hoặc \`[Words | 3cot]\`.
+  - Có thể chuyển nhanh giữa 3 bố cục ngay khi nhấp trực tiếp vào khối trên trang xem trước.
+- **Quy tắc phân tích dấu \`:\` và dấu đồng nghĩa \`=\`**:
+  - Hệ thống **chỉ tách từ tiếng Anh và nghĩa tiếng Việt tại dấu hai chấm \`:\` đầu tiên**, giữ nguyên mọi dấu \`:\` phụ nằm trong phần nghĩa tiếng Việt (ví dụ \`(unoccupied: còn trống)\`).
+  - Dấu \`=\` **luôn được giữ nguyên là ký hiệu từ đồng nghĩa** bên trong cụm từ tiếng Anh (ví dụ \`stack = pile (v)\`, \`(re)pave = surface (v)\`).
+  - Tự động nhận diện từ loại ở cuối cụm tiếng Anh như \`(n)\`, \`(v)\`, \`(adj)\`, \`(adv)\`, \`(prep)\`, \`(conj)\`, \`(phr)\`, \`(idm)\`, \`(n/v)\` và phiên âm \`/.../\` để hiển thị in nghiêng mảnh tách biệt.
+- **Tùy chọn hiển thị**: Bật/tắt đường kẻ ngang mảnh và canh đều 2 bên (\`justify\`) ngay trên thanh Cấu hình bên trái hoặc khi nhấp vào khối.
 
 ---
 
@@ -5071,10 +5192,13 @@ We would like to book one **Team Twelve** package for three nights.
 
 ### 4.4. Mẫu khối Từ vựng lưu ý cuối trang chuẩn ETS
 \`\`\`text
-[Từ vựng cuối trang]
-1 | commission: ủy ban | conclude: kết luận | dam: đập nước
-3 | ensure (v): đảm bảo | release /rɪˈliːs/: phát hành, công bố
-5 | itinerary: lịch trình | reimburse: hoàn tiền công tác
+[Từ vựng cuối trang: TỪ VỰNG]
+4 | occupy (v): chiếm chỗ, ngồi vào (unoccupied: còn trống)
+10 | stack = pile (v): xếp chồng lên nhau | surround = encircle = enclose (v): bao quanh, vây quanh
+
+[Từ vựng cuối trang: TỪ VỰNG | 2cot]
+1 | commission (n): ủy ban | conclude (v): kết luận
+3 | (re)pave = surface (v): lát lại mặt đường | release /rɪˈliːs/ (v): phát hành, công bố
 \`\`\`
 `;
 }
