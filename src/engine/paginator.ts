@@ -466,7 +466,7 @@ function estimateBlockBaseHeight(
         const cols = layout === '3col' ? 3 : 2;
         const fontPt = layout === '3col' ? 7.2 : 7.5;
         const usePerQuestionCells =
-          block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length > 1;
+          block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length >= cols;
         const colW = Math.max(
           24,
           (contentWidthMm - (cols - 1) * 4.5 - 2) / cols - (usePerQuestionCells ? 6 : 0)

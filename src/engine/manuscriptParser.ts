@@ -2531,26 +2531,36 @@ export function mergeFootnoteWordsBlocks(
   const layout: FootnoteWordsLayout =
     explicitLayoutBlock?.layout ?? first.layout ?? 'inline';
 
+  const normalizeKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
   const mergedGroups: FootnoteWordGroup[] = [];
+  const groupByKey = new Map<string, FootnoteWordGroup>();
+  const seenEntriesByGroup = new Map<string, Set<string>>();
+
   for (const b of sourceBlocks) {
     for (const g of b.groups) {
-      const prev = mergedGroups[mergedGroups.length - 1];
-      if (!g.questionNumber && prev && !prev.questionNumber) {
-        prev.entries = [...prev.entries, ...g.entries];
-      } else if (
-        g.questionNumber &&
-        prev &&
-        prev.questionNumber === g.questionNumber
-      ) {
-        prev.entries = [...prev.entries, ...g.entries];
-      } else {
-        mergedGroups.push({
+      const gKey = g.questionNumber ? `q:${g.questionNumber.trim()}` : '__unnumbered__';
+      let targetGroup = groupByKey.get(gKey);
+      let seenSet = seenEntriesByGroup.get(gKey);
+      if (!targetGroup) {
+        targetGroup = {
           ...(g.questionNumber ? { questionNumber: g.questionNumber } : {}),
-          entries: [...g.entries],
-        });
+          entries: [],
+        };
+        groupByKey.set(gKey, targetGroup);
+        seenSet = new Set<string>();
+        seenEntriesByGroup.set(gKey, seenSet);
+        mergedGroups.push(targetGroup);
+      }
+      for (const entry of g.entries) {
+        const entryKey = `${normalizeKey(entry.term)}|${normalizeKey(entry.meaning)}`;
+        if (seenSet!.has(entryKey)) continue;
+        seenSet!.add(entryKey);
+        targetGroup.entries.push(entry);
       }
     }
   }
+
+  const nonEmptyGroups = mergedGroups.filter((g) => g.entries.length > 0);
 
   return {
     id: first.id,
@@ -2558,7 +2568,7 @@ export function mergeFootnoteWordsBlocks(
     chapterIndex: first.chapterIndex,
     label,
     layout,
-    groups: mergedGroups,
+    groups: nonEmptyGroups,
     rawLines: sourceBlocks.flatMap((b) => b.rawLines),
     lineStart: first.lineStart,
     lineEnd: last.lineEnd,

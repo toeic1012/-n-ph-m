@@ -14654,7 +14654,8 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
     if (activeLayout === '2col' || activeLayout === '3col') {
       const colCount = activeLayout === '3col' ? 3 : 2;
       const usePerQuestionCells =
-        block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length > 1;
+        block.groups.some((g) => Boolean(g.questionNumber)) &&
+        block.groups.length >= colCount;
       const maxQNumLen = block.groups.reduce(
         (mx, g) => Math.max(mx, (g.questionNumber ?? '').length),
         1

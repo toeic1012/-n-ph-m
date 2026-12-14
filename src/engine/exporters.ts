@@ -3663,8 +3663,10 @@ ${renderQCol(block.items.slice(splitIdx))}
 
         const fwLayout = block.layout ?? 'inline';
         if (fwLayout === '2col' || fwLayout === '3col') {
+          const fwColCount = fwLayout === '3col' ? 3 : 2;
           const usePerQuestionCells =
-            block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length > 1;
+            block.groups.some((g) => Boolean(g.questionNumber)) &&
+            block.groups.length >= fwColCount;
           const cells: string[] = [];
           if (usePerQuestionCells) {
             block.groups.forEach((g) => {
