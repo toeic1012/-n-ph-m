@@ -1562,6 +1562,181 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
             })}
           </div>
 
+          {/* Dedicated Line-Height Controls for TOEIC Part 6 & Part 7 */}
+          {(() => {
+            const p6Val = config.part6LineHeight ?? 2.45;
+            const p6QVal = config.part6QuestionLineHeight ?? 1.5;
+            const p7Default = Math.round(Math.max(1.42, config.lineHeight * 0.95) * 100) / 100;
+            const p7Val = config.part7LineHeight ?? p7Default;
+            const p7QVal = config.part7QuestionLineHeight ?? 1.46;
+            const hasCustomP6P7 =
+              config.part6LineHeight !== undefined ||
+              config.part6QuestionLineHeight !== undefined ||
+              config.part7LineHeight !== undefined ||
+              config.part7QuestionLineHeight !== undefined;
+
+            return (
+              <div className="mt-2 rounded-lg border border-zinc-200 bg-zinc-50/70 p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#1E3A5F]">
+                    Giãn dòng riêng Part 6 &amp; Part 7
+                  </span>
+                  {hasCustomP6P7 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...config,
+                          part6LineHeight: undefined,
+                          part6QuestionLineHeight: undefined,
+                          part7LineHeight: undefined,
+                          part7QuestionLineHeight: undefined,
+                        })
+                      }
+                      className="text-[10px] font-medium text-zinc-500 hover:text-[#1E3A5F] hover:underline cursor-pointer"
+                    >
+                      Mặc định
+                    </button>
+                  )}
+                </div>
+
+                {/* Part 6 */}
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <div className="flex items-center justify-between text-[10.5px] text-zinc-600 mb-0.5">
+                        <span className="font-medium text-zinc-700">Part 6 · Đoạn văn</span>
+                        <span className="font-mono tabular-nums font-semibold text-[#1E3A5F]">
+                          {p6Val.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1.2}
+                        max={3.2}
+                        step={0.05}
+                        value={p6Val}
+                        onChange={(e) =>
+                          onChange({ ...config, part6LineHeight: parseFloat(e.target.value) })
+                        }
+                        className="w-full accent-[#1E3A5F] cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-[10.5px] text-zinc-600 mb-0.5">
+                        <span className="font-medium text-zinc-700">Part 6 · Câu hỏi</span>
+                        <span className="font-mono tabular-nums font-semibold text-zinc-900">
+                          {p6QVal.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1.15}
+                        max={2.2}
+                        step={0.05}
+                        value={p6QVal}
+                        onChange={(e) =>
+                          onChange({
+                            ...config,
+                            part6QuestionLineHeight: parseFloat(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#1E3A5F] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {[1.6, 1.85, 2.1, 2.45, 2.75, 3.1].map((v) => {
+                      const active = Math.abs(p6Val - v) < 0.015;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => onChange({ ...config, part6LineHeight: v })}
+                          className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                              : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
+                          }`}
+                        >
+                          {v.toFixed(2)}×
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-zinc-200/80" />
+
+                {/* Part 7 */}
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <div className="flex items-center justify-between text-[10.5px] text-zinc-600 mb-0.5">
+                        <span className="font-medium text-zinc-700">Part 7 · Bài đọc</span>
+                        <span className="font-mono tabular-nums font-semibold text-[#1E3A5F]">
+                          {p7Val.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1.15}
+                        max={2.8}
+                        step={0.05}
+                        value={p7Val}
+                        onChange={(e) =>
+                          onChange({ ...config, part7LineHeight: parseFloat(e.target.value) })
+                        }
+                        className="w-full accent-[#1E3A5F] cursor-pointer"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between text-[10.5px] text-zinc-600 mb-0.5">
+                        <span className="font-medium text-zinc-700">Part 7 · Câu hỏi</span>
+                        <span className="font-mono tabular-nums font-semibold text-zinc-900">
+                          {p7QVal.toFixed(2)}×
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1.15}
+                        max={2.2}
+                        step={0.05}
+                        value={p7QVal}
+                        onChange={(e) =>
+                          onChange({
+                            ...config,
+                            part7QuestionLineHeight: parseFloat(e.target.value),
+                          })
+                        }
+                        className="w-full accent-[#1E3A5F] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {[1.25, 1.45, 1.65, 1.9, 2.2, 2.5].map((v) => {
+                      const active = Math.abs(p7Val - v) < 0.015;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => onChange({ ...config, part7LineHeight: v })}
+                          className={`px-1.5 py-0.5 text-[10px] font-mono tabular-nums rounded border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                              : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
+                          }`}
+                        >
+                          {v.toFixed(2)}×
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <label className="flex items-center gap-2 text-xs text-zinc-700 cursor-pointer select-none pt-1">
             <input
               type="checkbox"

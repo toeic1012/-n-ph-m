@@ -2838,7 +2838,7 @@ th {
   grid-template-columns: 24pt minmax(0, 1fr);
   align-items: baseline;
   font-size: ${Math.max(8.8, config.fontSizePt * 0.93)}pt;
-  line-height: 1.4;
+  line-height: ${config.part6QuestionLineHeight ?? 1.5};
 }
 
 .p6-q-num {
@@ -2867,7 +2867,7 @@ th {
 .p7-cluster { font-weight: 700; font-size: ${Math.max(8.8, config.fontSizePt * 0.94)}pt; margin: 9pt 0 5pt; break-after: avoid; page-break-after: avoid; color: ${textCol}; }
 .p7-cluster .p7-range { color: ${primaryCol}; }
 .p7-passage-wrap { margin: 6pt 0 9pt; }
-.p7-frame { border: 1.1pt solid #334155; background: #FFFFFF; padding: 8.5pt 11pt; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: ${Math.max(1.42, config.lineHeight * 0.95)}; }
+.p7-frame { border: 1.1pt solid #334155; background: #FFFFFF; padding: 8.5pt 11pt; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: ${config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95)}; }
 .p7-frame.p7-coupon { border: 2pt dashed #1E293B; text-align: center; }
 .p7-frame.p7-invitation { border: 1.4pt solid #1E293B; outline: 0.75pt solid #1E293B; outline-offset: -4pt; padding: 13pt 18pt; text-align: center; }
 .p7-frame.p7-receipt { width: 70%; margin: 0 auto; border-top: 2pt dashed #1E293B; border-bottom: 2pt dashed #1E293B; font-family: ${monoCss}; font-size: ${Math.max(8, config.fontSizePt * 0.88)}pt; }
@@ -2880,7 +2880,7 @@ th {
 .p7-sms-screen { background: #F1F5F9; border: 0.9pt solid #1E293B; border-radius: 4pt; padding: 7pt 8pt; display: flex; flex-direction: column; gap: 5pt; }
 .p7-sms-row { display: flex; }
 .p7-sms-row.right { justify-content: flex-end; }
-.p7-sms-card { max-width: 84%; background: #FFFFFF; border: 0.9pt solid #1E293B; border-radius: 6pt; padding: 4.5pt 7pt; font-size: ${Math.max(8.2, config.fontSizePt * 0.9)}pt; }
+.p7-sms-card { max-width: 84%; background: #FFFFFF; border: 0.9pt solid #1E293B; border-radius: 6pt; padding: 4.5pt 7pt; font-size: ${Math.max(8.2, config.fontSizePt * 0.9)}pt; line-height: ${config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95)}; }
 .p7-sms-row.third .p7-sms-card { border-style: dashed; border-left: 2.5pt solid #1E293B; }
 .p7-sms-sender { font-weight: 700; color: ${primaryCol}; font-size: 8pt; margin-bottom: 1.5pt; }
 .p7-chat-win { border: 1.2pt solid #334155; border-radius: 3pt; overflow: hidden; background: #FFFFFF; }
@@ -2906,7 +2906,7 @@ th {
 .p7-questions { margin: 5pt 0 11pt; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18pt; align-items: start; }
 .p7-questions.p7-questions-vertical { grid-template-columns: 1fr; row-gap: 10pt; }
 .p7-q-col { display: flex; flex-direction: column; gap: 8.5pt; min-width: 0; }
-.p7-q-item { display: grid; grid-template-columns: 24pt minmax(0, 1fr); align-items: baseline; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: 1.46; break-inside: avoid; page-break-inside: avoid; }
+.p7-q-item { display: grid; grid-template-columns: 24pt minmax(0, 1fr); align-items: baseline; font-size: ${Math.max(8.5, config.fontSizePt * 0.92)}pt; line-height: ${config.part7QuestionLineHeight ?? 1.46}; break-inside: avoid; page-break-inside: avoid; }
 .p7-q-stem { font-weight: 500; margin-bottom: 3pt; }
 .p7-q-quote { font-style: italic; margin: 4pt 0 5pt; }
 .p7-end-banner { margin: 12pt 0 8pt; border-top: 1.5pt solid ${primaryCol}; border-bottom: 1.5pt solid ${primaryCol}; background: ${boxBgCol}; padding: 8pt 12pt; text-align: center; font-weight: 700; font-size: ${Math.max(8.8, config.fontSizePt * 0.94)}pt; break-inside: avoid; }

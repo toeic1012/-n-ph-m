@@ -541,34 +541,95 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         </div>
 
         {/* Dedicated Part 6 Teaching & Note-Taking Line Spacing Control */}
-        {parsed.counts.part6Sets > 0 && (
-          <>
-            <div className="h-4 w-px bg-zinc-200 hidden sm:block" aria-hidden="true" />
-            <div className="flex items-center gap-1.5">
-              <label
-                htmlFor="quick-part6-line-height"
-                className="text-[11px] font-semibold text-[#1E3A5F] whitespace-nowrap"
-              >
-                Giãn dòng Part 6:
-              </label>
-              <select
-                id="quick-part6-line-height"
-                value={String(config.part6LineHeight ?? 2.45)}
-                onChange={(e) =>
-                  onUpdateConfig({ part6LineHeight: parseFloat(e.target.value) })
-                }
-                className="px-2 py-1 text-xs font-mono tabular-nums font-semibold text-[#1E3A5F] bg-blue-50/70 border border-blue-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] cursor-pointer"
-                title="Chỉnh khoảng giãn dòng riêng cho đoạn văn TOEIC Part 6 để tiện giảng dạy và ghi chú giữa các dòng"
-              >
-                <option value="1.85">1.85× (Gọn chuẩn đề)</option>
-                <option value="2.1">2.10× (Thoáng nhẹ)</option>
-                <option value="2.45">2.45× (Dạy &amp; ghi chú)</option>
-                <option value="2.75">2.75× (Ghi chú rộng)</option>
-                <option value="3.1">3.10× (Ghi chú 2 dòng)</option>
-              </select>
-            </div>
-          </>
-        )}
+        {parsed.counts.part6Sets > 0 && (() => {
+          const p6Val = Number((config.part6LineHeight ?? 2.45).toFixed(2));
+          const p6Presets = [
+            { v: 1.6, label: '1.60× (Gọn)' },
+            { v: 1.85, label: '1.85× (Chuẩn đề)' },
+            { v: 2.1, label: '2.10× (Thoáng nhẹ)' },
+            { v: 2.45, label: '2.45× (Dạy & ghi chú)' },
+            { v: 2.75, label: '2.75× (Ghi chú rộng)' },
+            { v: 3.1, label: '3.10× (Ghi chú 2 dòng)' },
+          ];
+          const hasCustomP6 = !p6Presets.some((p) => Math.abs(p.v - p6Val) < 0.01);
+          return (
+            <>
+              <div className="h-4 w-px bg-zinc-200 hidden sm:block" aria-hidden="true" />
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor="quick-part6-line-height"
+                  className="text-[11px] font-semibold text-[#1E3A5F] whitespace-nowrap"
+                >
+                  Giãn dòng P6:
+                </label>
+                <select
+                  id="quick-part6-line-height"
+                  value={String(p6Val)}
+                  onChange={(e) =>
+                    onUpdateConfig({ part6LineHeight: parseFloat(e.target.value) })
+                  }
+                  className="px-2 py-1 text-xs font-mono tabular-nums font-semibold text-[#1E3A5F] bg-blue-50/70 border border-blue-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] cursor-pointer"
+                  title="Chỉnh khoảng giãn dòng riêng cho đoạn văn TOEIC Part 6 để tiện giảng dạy và ghi chú"
+                >
+                  {hasCustomP6 && (
+                    <option value={String(p6Val)}>{p6Val.toFixed(2)}× (Tùy chỉnh)</option>
+                  )}
+                  {p6Presets.map((p) => (
+                    <option key={p.v} value={String(p.v)}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          );
+        })()}
+
+        {/* Dedicated Part 7 Reading Line Spacing Control */}
+        {parsed.counts.part7Sets > 0 && (() => {
+          const p7Default = Math.round(Math.max(1.42, config.lineHeight * 0.95) * 100) / 100;
+          const p7Val = Number((config.part7LineHeight ?? p7Default).toFixed(2));
+          const p7Presets = [
+            { v: 1.25, label: '1.25× (Gọn tiết kiệm trang)' },
+            { v: 1.45, label: '1.45× (Chuẩn ETS)' },
+            { v: 1.65, label: '1.65× (Thoáng dễ đọc)' },
+            { v: 1.9, label: '1.90× (Dạy & ghi chú)' },
+            { v: 2.2, label: '2.20× (Ghi chú rộng)' },
+            { v: 2.5, label: '2.50× (Ghi chú rất rộng)' },
+          ];
+          const hasCustomP7 = !p7Presets.some((p) => Math.abs(p.v - p7Val) < 0.01);
+          return (
+            <>
+              <div className="h-4 w-px bg-zinc-200 hidden sm:block" aria-hidden="true" />
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor="quick-part7-line-height"
+                  className="text-[11px] font-semibold text-[#1E3A5F] whitespace-nowrap"
+                >
+                  Giãn dòng P7:
+                </label>
+                <select
+                  id="quick-part7-line-height"
+                  value={String(p7Val)}
+                  onChange={(e) =>
+                    onUpdateConfig({ part7LineHeight: parseFloat(e.target.value) })
+                  }
+                  className="px-2 py-1 text-xs font-mono tabular-nums font-semibold text-[#1E3A5F] bg-emerald-50/70 border border-emerald-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] cursor-pointer"
+                  title="Chỉnh khoảng giãn dòng riêng cho bài đọc TOEIC Part 7"
+                >
+                  {hasCustomP7 && (
+                    <option value={String(p7Val)}>{p7Val.toFixed(2)}× (Tùy chỉnh)</option>
+                  )}
+                  {p7Presets.map((p) => (
+                    <option key={p.v} value={String(p.v)}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* Scrollable Page Canvas */}

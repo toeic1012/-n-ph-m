@@ -155,6 +155,9 @@ export interface BookConfig {
   fontSizePt: number;
   lineHeight: number;
   part6LineHeight?: number;
+  part6QuestionLineHeight?: number;
+  part7LineHeight?: number;
+  part7QuestionLineHeight?: number;
   chapterOpenerPageNumber: boolean;
   startChapterOnRecto: boolean;
   pageBreakMode?: PageBreakMode;

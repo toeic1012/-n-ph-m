@@ -13605,7 +13605,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   style={{
                     fontFamily: pairing.bodyCss,
                     fontSize: pt(typo.bodyPt),
-                    lineHeight: Math.max(1.65, isPart7 ? config.lineHeight : config.part6LineHeight ?? 1.65),
+                    lineHeight: isPart7
+                      ? (config.part7LineHeight ?? Math.max(1.65, config.lineHeight))
+                      : (config.part6LineHeight ?? 1.65),
                     color: '#111111',
                   }}
                 >
@@ -13800,7 +13802,10 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   style={{
                     fontFamily: pairing.bodyCss,
                     fontSize: pt(Math.max(9.2, config.fontSizePt * 0.96)),
-                    lineHeight: config.part6LineHeight ?? 2.45,
+                    lineHeight:
+                      frag.block.passageMode === 'part7'
+                        ? (config.part7LineHeight ?? config.part6LineHeight ?? 2.45)
+                        : (config.part6LineHeight ?? 2.45),
                     paddingTop: mm(1.2),
                     paddingBottom: mm(1.2),
                     color: bodyInk,
@@ -13851,7 +13856,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               alignItems: 'baseline',
               fontFamily: pairing.bodyCss,
               fontSize: pt(qFontPt),
-              lineHeight: 1.5,
+              lineHeight: config.part6QuestionLineHeight ?? 1.5,
               color: optTextCol,
             }}
           >
@@ -13956,7 +13961,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   style={{
                     fontFamily: pairing.bodyCss,
                     fontSize: pt(typo.bodyPt),
-                    lineHeight: Math.max(1.65, config.lineHeight),
+                    lineHeight: config.part6QuestionLineHeight ?? Math.max(1.65, config.lineHeight),
                     color: '#111111',
                     breakInside: 'avoid',
                     pageBreakInside: 'avoid',

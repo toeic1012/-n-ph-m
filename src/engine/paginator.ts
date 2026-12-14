@@ -304,7 +304,10 @@ function estimateBlockBaseHeight(
     }
     case 'part6-passage': {
       const innerW = Math.max(40, contentWidthMm - 10);
-      const p6Lh = config.part6LineHeight ?? 2.45;
+      const p6Lh =
+        block.passageMode === 'part7'
+          ? (config.part7LineHeight ?? config.part6LineHeight ?? 2.45)
+          : (config.part6LineHeight ?? 2.45);
       const passageLineMm = Math.max(9.2, config.fontSizePt * 0.96) * p6Lh * PT_TO_MM;
       let h = 13.5; // Lead-in sentence + frame padding/margins
       if (block.webBreadcrumb) h += 7.5;
@@ -323,12 +326,16 @@ function estimateBlockBaseHeight(
     case 'part6-questions': {
       if (isToeic1012) {
         const optW = Math.max(40, contentWidthMm - 14);
+        const p6QLineMm =
+          config.fontSizePt *
+          (config.part6QuestionLineHeight ?? Math.max(1.65, config.lineHeight)) *
+          PT_TO_MM;
         let h = 4;
         for (const item of block.items) {
-          h += bodyLineMm + 1.5;
+          h += p6QLineMm + 1.5;
           for (const opt of item.options) {
             const lines = wrapTextToLines(opt.text, optW, config.fontSizePt).length;
-            h += Math.max(1, lines) * bodyLineMm + 1.1;
+            h += Math.max(1, lines) * p6QLineMm + 1.1;
           }
           h += 4.5;
         }
@@ -339,7 +346,7 @@ function estimateBlockBaseHeight(
       const rightItems = block.items.slice(splitIdx);
       const colTextW = Math.max(24, (contentWidthMm - 10) / 2 - 16);
       const optFontPt = config.fontSizePt * 0.94;
-      const optLineMm = optFontPt * 1.5 * PT_TO_MM;
+      const optLineMm = optFontPt * (config.part6QuestionLineHeight ?? 1.5) * PT_TO_MM;
       const calcColH = (colItems: Part6QuestionsBlock['items']) => {
         let ch = 0;
         for (const item of colItems) {
@@ -365,7 +372,8 @@ function estimateBlockBaseHeight(
     case 'part7-passage': {
       const innerW = Math.max(40, contentWidthMm - 12);
       const bodyFontPt = Math.max(8.5, config.fontSizePt * 0.92);
-      const lineMm = bodyFontPt * Math.max(1.42, config.lineHeight * 0.95) * PT_TO_MM;
+      const p7Lh = config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
+      const lineMm = bodyFontPt * p7Lh * PT_TO_MM;
       let h = 9; // outer padding + margins
       if (block.showLeadIn && block.questionRange) h += 6.5;
       if (block.webUrl) h += 8;
@@ -385,7 +393,7 @@ function estimateBlockBaseHeight(
         const msgW = Math.max(36, innerW * 0.72);
         for (const msg of block.messages) {
           const lines = wrapTextToLines(msg.text, msgW, bodyFontPt * 0.94).length;
-          h += 4.5 + Math.max(1, lines) * (bodyFontPt * 0.94 * 1.42 * PT_TO_MM) + 3.5;
+          h += 4.5 + Math.max(1, lines) * (bodyFontPt * 0.94 * p7Lh * PT_TO_MM) + 3.5;
         }
       }
       let bodyH = 0;
@@ -420,7 +428,7 @@ function estimateBlockBaseHeight(
     }
     case 'part7-questions': {
       const qFontPt = Math.max(8.5, config.fontSizePt * 0.92);
-      const qLineMm = qFontPt * 1.46 * PT_TO_MM;
+      const qLineMm = qFontPt * (config.part7QuestionLineHeight ?? 1.46) * PT_TO_MM;
       if (isToeic1012) {
         const w = Math.max(40, contentWidthMm - 14);
         let h = 4;

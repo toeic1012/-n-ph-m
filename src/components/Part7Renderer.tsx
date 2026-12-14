@@ -410,7 +410,7 @@ export const Part7PassageView: React.FC<{
   const secondaryInk = isMono ? '#333333' : mutedCol;
   const headerTint = isMono ? '#F1F5F9' : boxBgCol;
   const bodyFontPt = Math.max(8.5, config.fontSizePt * 0.92);
-  const bodyLineHeight = Math.max(1.42, config.lineHeight * 0.95);
+  const bodyLineHeight = config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
 
   const handleEdit = (e: React.MouseEvent) => {
     const headerMeta = [
@@ -608,14 +608,14 @@ export const Part7PassageView: React.FC<{
           >
             <div style={{ textAlign: 'left' }}>
               {node.leftLines.map((l, i) => (
-                <div key={i} style={{ lineHeight: 1.4 }}>
+                <div key={i} style={{ lineHeight: bodyLineHeight }}>
                   {renderText(l, inkCol, true)}
                 </div>
               ))}
             </div>
             <div style={{ textAlign: 'right' }}>
               {node.rightLines.map((l, i) => (
-                <div key={i} style={{ lineHeight: 1.4 }}>
+                <div key={i} style={{ lineHeight: bodyLineHeight }}>
                   {renderText(l, inkCol, true)}
                 </div>
               ))}
@@ -650,7 +650,7 @@ export const Part7PassageView: React.FC<{
                     key={i}
                     style={{
                       marginBottom: i < colLines.length - 1 ? mm(0.8) : 0,
-                      lineHeight: 1.42,
+                      lineHeight: bodyLineHeight,
                     }}
                   >
                     {renderText(l, inkCol, true)}
@@ -1053,7 +1053,7 @@ export const Part7PassageView: React.FC<{
                           </span>
                         )}
                       </div>
-                      <div style={{ lineHeight: 1.42, color: inkCol }}>
+                      <div style={{ lineHeight: bodyLineHeight, color: inkCol }}>
                         {msg.text.split('\n').map((ln, lIdx) => (
                           <React.Fragment key={lIdx}>
                             {lIdx > 0 && <br />}
@@ -1633,7 +1633,7 @@ export const Part7QuestionsView: React.FC<{
         alignItems: 'baseline',
         fontFamily: bodyCss,
         fontSize: pt(qFontPt),
-        lineHeight: 1.46,
+        lineHeight: config.part7QuestionLineHeight ?? 1.46,
         color: inkCol,
         breakInside: 'avoid',
         pageBreakInside: 'avoid',
