@@ -1561,38 +1561,53 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       const collected: string[] = [];
       let lastLineIdx = blockStart;
 
+      const isNonGlossaryLine = (lineText: string, lineIdx: number): boolean => {
+        if (
+          isSpecialBracketTag(lineText) ||
+          isChapterLine(lineText, lineIdx) ||
+          isH2Line(lineText) ||
+          isH3Line(lineText) ||
+          isMcqStart(lineText, lineIdx) ||
+          isPipeRow(lineText)
+        ) {
+          return true;
+        }
+        // Unordered bullets (e.g. `- **VD 3:** ...`, `- The revised plan...`)
+        if (/^[-*•–—+]\s+/.test(lineText)) return true;
+        // Dotted fill-in lines (e.g. `..........`)
+        if (/^\.{4,}$/.test(lineText)) return true;
+        // Bold heading / example labels with colon inside bold (e.g. `**VD 2:** ...`, `**b. Nhận biết...:**`)
+        if (/^\*\*[^*]+:\*\*/.test(lineText)) return true;
+        // Explicit example / exercise / lettered section prefixes
+        if (/^(?:\*\*)?(?:VD|Ví\s*dụ|Example|Câu|Bài)\s*\d*\s*[:.]/i.test(lineText)) return true;
+        if (/^(?:\*\*)?[a-zA-Z]\.\s+/.test(lineText)) return true;
+        // Numbered sentence without glossary separator (e.g. `1. The secretary passes...`)
+        if (/^\d{1,3}[.)]\s+/.test(lineText) && !/[:|]/.test(lineText)) return true;
+        // Any line with neither `:` nor `|` (except a standalone question number) is not a glossary entry
+        if (!/[:|]/.test(lineText) && !/^\d{1,3}(?:\s*[-–—]\s*\d{1,3})?[.)]?$/.test(lineText)) {
+          return true;
+        }
+        return false;
+      };
+
       while (i < n) {
         const curr = rawLines[i];
         const currTrim = curr.trim();
         if (!currTrim) {
-          // Peek ahead: continue collecting if next non-blank line looks like a glossary entry (contains : or |) and isn't a block tag
+          // A blank line always terminates a [Từ vựng cuối trang] block once entries have been collected
+          if (collected.length > 0) {
+            break;
+          }
+          // If blank line appears right after the header tag before any entry, skip only if next non-blank line is a valid glossary line
           let peek = i + 1;
           while (peek < n && isBlank(rawLines[peek])) peek++;
-          if (peek < n) {
-            const nextT = rawLines[peek].trim();
-            if (
-              !isSpecialBracketTag(nextT) &&
-              !isChapterLine(nextT, peek) &&
-              !isH2Line(nextT) &&
-              !isH3Line(nextT) &&
-              !isMcqStart(nextT, peek) &&
-              !isPipeRow(nextT) &&
-              /[:|]/.test(nextT)
-            ) {
-              i++;
-              continue;
-            }
+          if (peek < n && !isNonGlossaryLine(rawLines[peek].trim(), peek)) {
+            i++;
+            continue;
           }
           break;
         }
-        if (
-          isSpecialBracketTag(currTrim) ||
-          isChapterLine(currTrim, i) ||
-          isH2Line(currTrim) ||
-          isH3Line(currTrim) ||
-          isMcqStart(currTrim, i) ||
-          isPipeRow(currTrim)
-        ) {
+        if (isNonGlossaryLine(currTrim, i)) {
           break;
         }
         collected.push(currTrim);
