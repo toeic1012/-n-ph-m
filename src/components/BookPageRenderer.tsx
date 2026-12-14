@@ -19,7 +19,7 @@ import {
   resolveEffectiveFontPairing,
 } from '../data/presets';
 import { renderInlineReact } from '../engine/inlineFormatting';
-import { alignmentToTag } from '../engine/manuscriptParser';
+import { alignmentToTag, mergeFootnoteWordsBlocks } from '../engine/manuscriptParser';
 import { computeSmartTableSizing, SmartTableSizing } from '../engine/tableSizing';
 import {
   BookConfig,
@@ -115,6 +115,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
   const footnoteWordsLatestRef = useRef<
     Record<string, { layout: FootnoteWordsLayout; lineStart: number; lineEnd: number }>
   >({});
+  const [activeMergedFwIdx, setActiveMergedFwIdx] = useState<number>(0);
 
   const triggerImageUpload = (onLoaded: (dataUrl: string) => void) => {
     if (!onUpdateConfig) return;
@@ -14142,17 +14143,23 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
   const renderFootnoteWordsBlock = (
     block: FootnoteWordsBlock,
     keySuffix: string,
-    isFirstWordsBlock: boolean
+    isFirstWordsBlock: boolean,
+    sourceBlocks?: FootnoteWordsBlock[]
   ) => {
+    const sourceList = sourceBlocks && sourceBlocks.length > 0 ? sourceBlocks : [block];
+    const isMergedMulti = sourceList.length > 1;
+    const safeSubIdx = Math.min(activeMergedFwIdx, sourceList.length - 1);
+    const activeEditSource = sourceList[safeSubIdx] ?? block;
+
     const key = block.id;
     const activeLayout: FootnoteWordsLayout = block.layout ?? 'inline';
     const showDividerSetting = config.footnoteWordsDivider !== false;
 
-    // Always keep fresh layout & line bounds in ref so inline editor's onSave never uses a stale closure
+    // Always keep fresh layout & active source line bounds in ref so inline editor's onSave never uses a stale closure
     footnoteWordsLatestRef.current[key] = {
       layout: activeLayout,
-      lineStart: block.lineStart,
-      lineEnd: block.lineEnd,
+      lineStart: activeEditSource.lineStart,
+      lineEnd: activeEditSource.lineEnd,
     };
 
     const buildHeaderLine = (rawLabel: string, layout: FootnoteWordsLayout): string => {
@@ -14170,13 +14177,30 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
     const applyLayoutSwitch = (nextLayout: FootnoteWordsLayout) => {
       if (!onUpdateBlockLines) return;
       const latest = footnoteWordsLatestRef.current[key];
-      const lStart = latest?.lineStart ?? block.lineStart;
-      const lEnd = latest?.lineEnd ?? block.lineEnd;
+      const lStart = latest?.lineStart ?? activeEditSource.lineStart;
+      const lEnd = latest?.lineEnd ?? activeEditSource.lineEnd;
       footnoteWordsLatestRef.current[key] = {
         layout: nextLayout,
         lineStart: lStart,
         lineEnd: lEnd,
       };
+
+      if (isMergedMulti) {
+        // Update ONLY the header line of each merged source block in reverse line order
+        // so questions sitting between source blocks are never touched.
+        const sortedDesc = [...sourceList].sort((a, b) => b.lineStart - a.lineStart);
+        for (const src of sortedDesc) {
+          const lbl =
+            editing?.key === key && src.id === activeEditSource.id
+              ? (editing.title ?? src.label)
+              : src.label;
+          onUpdateBlockLines(src.lineStart, src.lineStart, [
+            buildHeaderLine(lbl, nextLayout),
+          ]);
+        }
+        return;
+      }
+
       const currentLabel = editing?.key === key ? (editing.title ?? block.label) : block.label;
       const currentBody = editing?.key === key ? editing.body : block.rawLines.join('\n');
       const bodyLines = currentBody
@@ -14189,19 +14213,35 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
       ]);
     };
 
+    const switchMergedEditorSource = (nextIdx: number) => {
+      const targetSrc = sourceList[nextIdx];
+      if (!targetSrc || !editing || editing.key !== key) return;
+      setActiveMergedFwIdx(nextIdx);
+      footnoteWordsLatestRef.current[key] = {
+        layout: activeLayout,
+        lineStart: targetSrc.lineStart,
+        lineEnd: targetSrc.lineEnd,
+      };
+      setEditing({
+        ...editing,
+        title: targetSrc.label || 'WORDS',
+        body: targetSrc.rawLines.join('\n'),
+      });
+    };
+
     if (editing?.key === key) {
       return (
         <div
           key={`fw-edit-${key}-${keySuffix}`}
           style={{ width: '100%', boxSizing: 'border-box' }}
         >
-          {/* Quick layout & divider switcher bar */}
+          {/* Quick layout, merged sub-block selector & divider switcher bar */}
           <div
             className="no-print mb-1.5 flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
             style={{ fontFamily: pairing.labelSansCss }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <span className="font-semibold text-slate-600 mr-1">Bố cục:</span>
               {(
                 [
@@ -14223,6 +14263,27 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   {opt.label}
                 </button>
               ))}
+              {isMergedMulti && (
+                <div className="flex items-center gap-1 ml-2 pl-2 border-l border-slate-200">
+                  <span className="font-semibold text-slate-600">
+                    Đang gộp {sourceList.length} khung:
+                  </span>
+                  {sourceList.map((src, sIdx) => (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => switchMergedEditorSource(sIdx)}
+                      className={`px-1.5 py-0.5 rounded font-medium border transition-colors cursor-pointer ${
+                        safeSubIdx === sIdx
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Khối {sIdx + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {onUpdateConfig && (
               <div className="flex items-center gap-2 text-[10.5px]">
@@ -14314,10 +14375,17 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
     const openWordsEditor = (e: React.MouseEvent) => {
       if (!canEdit || !onUpdateBlockLines) return;
+      const firstSrc = sourceList[0] ?? block;
+      setActiveMergedFwIdx(0);
+      footnoteWordsLatestRef.current[key] = {
+        layout: activeLayout,
+        lineStart: firstSrc.lineStart,
+        lineEnd: firstSrc.lineEnd,
+      };
       startEdit(e, {
         key,
-        title: block.label || 'WORDS',
-        body: block.rawLines.join('\n'),
+        title: firstSrc.label || 'WORDS',
+        body: firstSrc.rawLines.join('\n'),
         fieldLabels: {
           title: 'Nhãn bo tròn (mặc định: WORDS)',
           body: 'Nội dung từ vựng (VD: 10 | stack = pile (v): xếp chồng | occupy (v): chiếm chỗ)',
@@ -14332,8 +14400,8 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             onClick: () => {
               const latest = footnoteWordsLatestRef.current[key];
               onUpdateBlockLines(
-                latest?.lineStart ?? block.lineStart,
-                latest?.lineEnd ?? block.lineEnd,
+                latest?.lineStart ?? firstSrc.lineStart,
+                latest?.lineEnd ?? firstSrc.lineEnd,
                 []
               );
             },
@@ -14357,8 +14425,8 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             .map((l) => l.trimEnd())
             .filter((l) => l.trim().length > 0);
           onUpdateBlockLines(
-            latest?.lineStart ?? block.lineStart,
-            latest?.lineEnd ?? block.lineEnd,
+            latest?.lineStart ?? firstSrc.lineStart,
+            latest?.lineEnd ?? firstSrc.lineEnd,
             [buildHeaderLine(rawTitle, targetLayout), ...bodyLines]
           );
         },
@@ -16718,13 +16786,15 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             })()}
           </div>
 
-          {/* ETS Footnote Glossary / WORDS bar — bottom-anchored above Running Footer */}
+          {/* ETS Footnote Glossary / WORDS bar — merges ALL footnote-words on this page into ONE unified box */}
           {(() => {
             const footnoteWordFrags = page.fragments.filter(
               (f): f is Extract<RenderedFragment, { kind: 'footnote-words' }> =>
                 f.kind === 'footnote-words'
             );
             if (footnoteWordFrags.length === 0) return null;
+            const sourceBlocks = footnoteWordFrags.map((f) => f.block);
+            const mergedWordsBlock = mergeFootnoteWordsBlocks(sourceBlocks);
             return (
               <div
                 style={{
@@ -16738,12 +16808,11 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   overflow: 'hidden',
                 }}
               >
-                {footnoteWordFrags.map((fwFrag, fwIdx) =>
-                  renderFootnoteWordsBlock(
-                    fwFrag.block,
-                    `${page.pageNumber}-${fwIdx}`,
-                    fwIdx === 0
-                  )
+                {renderFootnoteWordsBlock(
+                  mergedWordsBlock,
+                  `${page.pageNumber}-merged`,
+                  true,
+                  sourceBlocks
                 )}
               </div>
             );

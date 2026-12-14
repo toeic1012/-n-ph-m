@@ -31,6 +31,7 @@ import {
   TableLayoutOverride,
 } from '../types/typesetting';
 import { stripFormattingMarkers } from './inlineFormatting';
+import { mergeFootnoteWordsBlocks } from './manuscriptParser';
 import { computeSmartTableSizing } from './tableSizing';
 
 const PT_TO_MM = 0.352778;
@@ -1197,7 +1198,26 @@ export function paginateManuscript(
       block.type === 'part7-end' ||
       block.type === 'footnote-words';
     const blockWidthForEst = isPart6Or7FullWidth ? rawContentWidthMm : contentWidthMm;
-    const atomicHeight = estimateBlockBaseHeight(block, blockWidthForEst, config);
+    const rawAtomicHeight = estimateBlockBaseHeight(block, blockWidthForEst, config);
+    let atomicHeight = rawAtomicHeight;
+    if (block.type === 'footnote-words') {
+      const existingFw = page.fragments
+        .filter((f) => f.kind === 'footnote-words')
+        .map((f) => (f as { kind: 'footnote-words'; block: FootnoteWordsBlock }).block);
+      if (existingFw.length > 0) {
+        const prevMergedH = estimateBlockBaseHeight(
+          mergeFootnoteWordsBlocks(existingFw),
+          blockWidthForEst,
+          config
+        );
+        const nextMergedH = estimateBlockBaseHeight(
+          mergeFootnoteWordsBlocks([...existingFw, block as FootnoteWordsBlock]),
+          blockWidthForEst,
+          config
+        );
+        atomicHeight = Math.max(2, nextMergedH - prevMergedH);
+      }
+    }
     auditStats.keepTogetherBlocks++;
 
     const extraKeepNextH =
@@ -1222,6 +1242,10 @@ export function paginateManuscript(
     ) {
       page = createPage('content', currentChapterIndex, currentChapterTitle);
       currentPage = page;
+      // On a fresh page, a footnote-words block needs its full header/divider height
+      if (block.type === 'footnote-words') {
+        atomicHeight = rawAtomicHeight;
+      }
     }
 
     switch (block.type) {

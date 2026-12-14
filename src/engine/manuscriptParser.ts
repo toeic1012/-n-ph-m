@@ -2508,3 +2508,98 @@ export function stripExcessBullets(rawText: string): string {
   }
   return out.join('\n');
 }
+
+/**
+ * Merges multiple [Từ vựng cuối trang] / [Words] blocks belonging to the same page
+ * into ONE single unified FootnoteWordsBlock anchored at the bottom of that page.
+ */
+export function mergeFootnoteWordsBlocks(
+  sourceBlocks: FootnoteWordsBlock[]
+): FootnoteWordsBlock {
+  if (sourceBlocks.length === 1) return sourceBlocks[0];
+  const first = sourceBlocks[0];
+  const last = sourceBlocks[sourceBlocks.length - 1];
+
+  const customLabelBlock = sourceBlocks.find(
+    (b) => b.label && b.label.trim().toUpperCase() !== 'WORDS'
+  );
+  const label = customLabelBlock?.label || first.label || 'WORDS';
+
+  const explicitLayoutBlock = sourceBlocks.find(
+    (b) => b.layout && b.layout !== 'inline'
+  );
+  const layout: FootnoteWordsLayout =
+    explicitLayoutBlock?.layout ?? first.layout ?? 'inline';
+
+  const mergedGroups: FootnoteWordGroup[] = [];
+  for (const b of sourceBlocks) {
+    for (const g of b.groups) {
+      const prev = mergedGroups[mergedGroups.length - 1];
+      if (!g.questionNumber && prev && !prev.questionNumber) {
+        prev.entries = [...prev.entries, ...g.entries];
+      } else if (
+        g.questionNumber &&
+        prev &&
+        prev.questionNumber === g.questionNumber
+      ) {
+        prev.entries = [...prev.entries, ...g.entries];
+      } else {
+        mergedGroups.push({
+          ...(g.questionNumber ? { questionNumber: g.questionNumber } : {}),
+          entries: [...g.entries],
+        });
+      }
+    }
+  }
+
+  return {
+    id: first.id,
+    type: 'footnote-words',
+    chapterIndex: first.chapterIndex,
+    label,
+    layout,
+    groups: mergedGroups,
+    rawLines: sourceBlocks.flatMap((b) => b.rawLines),
+    lineStart: first.lineStart,
+    lineEnd: last.lineEnd,
+    ...(first.align ? { align: first.align } : {}),
+  };
+}
+
+/**
+ * Reorders & merges all [Từ vựng cuối trang] / [Words] blocks scattered under individual
+ * questions into ONE unified glossary block right before each [Ngắt trang] (and at document end).
+ */
+export function consolidateFootnoteWordsByPageBreak(
+  blocks: ManuscriptBlock[],
+  flushOnChapter = false
+): ManuscriptBlock[] {
+  const out: ManuscriptBlock[] = [];
+  let pendingFootnotes: FootnoteWordsBlock[] = [];
+
+  const flushPending = () => {
+    if (pendingFootnotes.length > 0) {
+      out.push(mergeFootnoteWordsBlocks(pendingFootnotes));
+      pendingFootnotes = [];
+    }
+  };
+
+  for (const block of blocks) {
+    if (block.type === 'footnote-words') {
+      pendingFootnotes.push(block);
+      continue;
+    }
+    if (block.type === 'pagebreak') {
+      flushPending();
+      out.push(block);
+      continue;
+    }
+    if (flushOnChapter && block.type === 'chapter' && out.length > 0) {
+      flushPending();
+    }
+    out.push(block);
+  }
+  flushPending();
+  return out;
+}
+

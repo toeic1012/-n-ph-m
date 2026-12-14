@@ -8,6 +8,7 @@ import {
 } from '../data/presets';
 import { BookConfig, ParsedManuscript, TextAlignment } from '../types/typesetting';
 import { parseInlineRuns } from './inlineFormatting';
+import { consolidateFootnoteWordsByPageBreak } from './manuscriptParser';
 import { computeSmartTableSizing } from './tableSizing';
 
 function escapeHtml(str: string): string {
@@ -3731,8 +3732,12 @@ ${cells.join('\n')}
     }
   };
 
+  const consolidatedHtmlBlocks = consolidateFootnoteWordsByPageBreak(
+    parsed.blocks,
+    !isManualBreakOnly
+  );
   if (intlTpl === 'th-comic-green') {
-    const blocks = parsed.blocks;
+    const blocks = consolidatedHtmlBlocks;
     let bi = 0;
     while (bi < blocks.length) {
       const b = blocks[bi];
@@ -3763,7 +3768,7 @@ ${cells.join('\n')}
       bi++;
     }
   } else {
-    for (const block of parsed.blocks) {
+    for (const block of consolidatedHtmlBlocks) {
       const html = renderBlockToHtml(block);
       if (html) bodyParts.push(html);
     }
@@ -4037,7 +4042,11 @@ ${openingTex}
     return `{\\justifying\n${tex}\n\\par}`;
   };
 
-  for (const block of parsed.blocks) {
+  const consolidatedLatexBlocks = consolidateFootnoteWordsByPageBreak(
+    parsed.blocks,
+    !isManualBreakOnlyLatex
+  );
+  for (const block of consolidatedLatexBlocks) {
     switch (block.type) {
       case 'summary': {
         const sumAlign =
@@ -4562,7 +4571,11 @@ export function generateStyledMarkdownExport(
   const autoNumEnabled = config.autoNumberHeadings !== false;
   const isManualBreakOnlyMd = (config.pageBreakMode ?? 'manual') === 'manual';
 
-  for (const block of parsed.blocks) {
+  const consolidatedMdBlocks = consolidateFootnoteWordsByPageBreak(
+    parsed.blocks,
+    !isManualBreakOnlyMd
+  );
+  for (const block of consolidatedMdBlocks) {
     if ('align' in block && block.align) {
       out.push(`[ALIGN:${block.align.toUpperCase()}]`);
     }
