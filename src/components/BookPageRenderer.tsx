@@ -1339,7 +1339,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         if (editing?.key === key) {
           return <div key={`${key}-${idx}`}>{renderInlineEditorBox(editing)}</div>;
         }
-        const unitNumMatch = frag.block.chapterLabel.match(/(\d+|[IVXLC]+)/i);
+        const unitNumMatch =
+          frag.block.chapterLabel.match(/(\d+)/) ||
+          frag.block.chapterLabel.match(/\b([IVXLC]+)\b/);
         const padNum = String(unitNumMatch ? unitNumMatch[1] : frag.block.chapterIndex).padStart(2, '0');
         const chapPad = String(frag.block.chapterIndex).padStart(2, '0');
         const defaultVisibleChapLabel =

@@ -186,7 +186,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
   };
 
   const hasExplicitKeywordOrMdChapter =
-    /^(?:#\s+|(?:Chương|CHƯƠNG|Unit|UNIT|Bài|BÀI|Phần|PHẦN)\s+[0-9IVXLC]+(?:\s*[:.\-–]\s*|\s*$))/m.test(
+    /^(?:#\s+|\[Nhãn\s*:|(?:Chương|Unit|Bài|Phần)\s+[0-9IVXLC]+(?:\s*[:.\-–]\s*|\s*$))/im.test(
       normalized
     );
 
@@ -276,8 +276,13 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     if (mNum && lineIdx !== undefined && !hasExplicitKeywordOrMdChapter) {
       const numVal = parseInt(mNum[1], 10);
       const titleCandidate = mNum[2].trim();
-      // Lines ending with ':' (e.g. "2. Cấu trúc Tân ngữ giả \"It\":") introduce sub-items, not chapters
-      if (!titleCandidate || titleCandidate.endsWith(':')) {
+      // Reject lines ending with ':' (sub-item intro), sentence punctuation ('.', '?', '!'), or long prose sentences
+      if (
+        !titleCandidate ||
+        titleCandidate.endsWith(':') ||
+        /[.?!]["')»”’]?$/.test(titleCandidate) ||
+        titleCandidate.length > 100
+      ) {
         return null;
       }
       const isSequentialTop =
@@ -290,6 +295,17 @@ export function parseManuscript(rawText: string): ParsedManuscript {
           new RegExp(`^${numVal + 1}\\.\\s+`).test(nextLine);
         const nextIsBullet =
           nextLine !== null && /^[-•*+▪◦▫‣⁃]\s+/.test(nextLine);
+        const nextIsFillInBlank =
+          nextLine !== null && /^(?:\.{4,}|_{4,}|…{2,})$/.test(nextLine);
+        const nextIsFootnoteOrBreak =
+          nextLine !== null &&
+          /^\[(?:Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Ngắt\s*trang|Ngat\s*trang|Xuống\s*trang)\b/i.test(
+            nextLine
+          );
+
+        if (nextIsFillInBlank || nextIsFootnoteOrBreak) {
+          return null;
+        }
 
         // Scan ahead until next top-level item (numVal + 1) to verify outline structure
         let hasSubForThisNum = false;
