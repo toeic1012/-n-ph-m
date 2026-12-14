@@ -1561,6 +1561,9 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       const collected: string[] = [];
       let lastLineIdx = blockStart;
 
+      const stripInvisible = (s: string) =>
+        s.replace(/[\u200B-\u200F\uFEFF\u00AD\u2028\u2029]/g, '').trim();
+
       const isNonGlossaryLine = (lineText: string, lineIdx: number): boolean => {
         if (
           isSpecialBracketTag(lineText) ||
@@ -1572,14 +1575,22 @@ export function parseManuscript(rawText: string): ParsedManuscript {
         ) {
           return true;
         }
-        // Unordered bullets (e.g. `- **VD 3:** ...`, `- The revised plan...`)
-        if (/^[-*•–—+]\s+/.test(lineText)) return true;
+        // Unordered bullets (e.g. `- **VD 3:** ...`, `-**VD 2:**`, `- The revised plan...`)
+        if (/^[-*•–—+▪◦▸►➤](?:\s+|\*\*)/.test(lineText)) return true;
         // Dotted fill-in lines (e.g. `..........`)
         if (/^\.{4,}$/.test(lineText)) return true;
-        // Bold heading / example labels with colon inside bold (e.g. `**VD 2:** ...`, `**b. Nhận biết...:**`)
+        // Bold heading / example labels with colon inside or right outside bold
+        // (e.g. `**VD 2:** ...`, `**VD 2**: ...`, `**b. Nhận biết...:**`)
         if (/^\*\*[^*]+:\*\*/.test(lineText)) return true;
-        // Explicit example / exercise / lettered section prefixes
-        if (/^(?:\*\*)?(?:VD|Ví\s*dụ|Example|Câu|Bài)\s*\d*\s*[:.]/i.test(lineText)) return true;
+        if (/^\*\*[^*]+\*\*\s*:/.test(lineText)) return true;
+        // Explicit example / exercise / lettered section / Vietnamese note prefixes
+        if (
+          /^(?:\*\*)?(?:VD|Ví\s*dụ|Example|Câu|Bài|Lưu\s*ý|Chú\s*ý|Ghi\s*chú|Yêu\s*cầu|Hướng\s*dẫn|Cấu\s*tạo|Cấu\s*trúc|Phủ\s*định|Nhấn\s*mạnh)\s*\d*\s*[:.]/i.test(
+            lineText
+          )
+        ) {
+          return true;
+        }
         if (/^(?:\*\*)?[a-zA-Z]\.\s+/.test(lineText)) return true;
         // Numbered sentence without glossary separator (e.g. `1. The secretary passes...`)
         if (/^\d{1,3}[.)]\s+/.test(lineText) && !/[:|]/.test(lineText)) return true;
@@ -1592,7 +1603,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
 
       while (i < n) {
         const curr = rawLines[i];
-        const currTrim = curr.trim();
+        const currTrim = stripInvisible(curr);
         if (!currTrim) {
           // A blank line always terminates a [Từ vựng cuối trang] block once entries have been collected
           if (collected.length > 0) {
@@ -1600,8 +1611,8 @@ export function parseManuscript(rawText: string): ParsedManuscript {
           }
           // If blank line appears right after the header tag before any entry, skip only if next non-blank line is a valid glossary line
           let peek = i + 1;
-          while (peek < n && isBlank(rawLines[peek])) peek++;
-          if (peek < n && !isNonGlossaryLine(rawLines[peek].trim(), peek)) {
+          while (peek < n && !stripInvisible(rawLines[peek])) peek++;
+          if (peek < n && !isNonGlossaryLine(stripInvisible(rawLines[peek]), peek)) {
             i++;
             continue;
           }
