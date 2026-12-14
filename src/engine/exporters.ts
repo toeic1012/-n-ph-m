@@ -2915,11 +2915,11 @@ th {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  margin-top: 12pt;
-  margin-bottom: 4pt;
+  margin-top: 8pt;
+  margin-bottom: 0;
   padding-left: 1px;
   padding-right: 4px;
-  padding-bottom: 6px;
+  padding-bottom: 2px;
   ${
     config.footnoteWordsDivider !== false
       ? `border-top: 0.75px solid ${colors.isBwPhotocopy || intlTpl === 'toeic-1012' ? '#64748B' : '#CBD5E1'}; padding-top: 7px;`

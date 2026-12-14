@@ -464,9 +464,13 @@ function estimateBlockBaseHeight(
       if (layout === '2col' || layout === '3col') {
         const cols = layout === '3col' ? 3 : 2;
         const fontPt = layout === '3col' ? 7.2 : 7.5;
-        const hasNumbered = block.groups.some((g) => Boolean(g.questionNumber));
-        const colW = Math.max(24, (contentWidthMm - (cols - 1) * 4.5 - 2) / cols - (hasNumbered ? 6 : 0));
-        const cellTexts: string[] = hasNumbered
+        const usePerQuestionCells =
+          block.groups.some((g) => Boolean(g.questionNumber)) && block.groups.length > 1;
+        const colW = Math.max(
+          24,
+          (contentWidthMm - (cols - 1) * 4.5 - 2) / cols - (usePerQuestionCells ? 6 : 0)
+        );
+        const cellTexts: string[] = usePerQuestionCells
           ? block.groups.map((g) =>
               g.entries
                 .map((e) => [e.term, e.pos, e.ipa, e.meaning].filter(Boolean).join(' '))
@@ -1202,10 +1206,14 @@ export function paginateManuscript(
         : block.type === 'part7-cluster'
         ? 38
         : 0;
+    const footnoteUltraThinBonusMm = Math.max(
+      0,
+      dimensions.bottomMm - (page.showFooterNumber ? 8.0 : 3.5)
+    );
     const isFootnoteBeforeBreak =
       block.type === 'footnote-words' &&
       (blocks[idx + 1]?.type === 'pagebreak' ||
-        page.usedHeightMm + atomicHeight <= availableHeightMm + 12);
+        page.usedHeightMm + atomicHeight <= availableHeightMm + footnoteUltraThinBonusMm);
     if (
       !isManualBreakOnly &&
       !isFootnoteBeforeBreak &&

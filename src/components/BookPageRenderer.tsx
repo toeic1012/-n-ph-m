@@ -14610,7 +14610,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             paddingTop: showDivider ? `${7 * effectiveScale}px` : 0,
             paddingLeft: `${1 * effectiveScale}px`,
             paddingRight: `${4 * effectiveScale}px`,
-            paddingBottom: `${6 * effectiveScale}px`,
+            paddingBottom: `${2 * effectiveScale}px`,
             breakInside: 'avoid',
             pageBreakInside: 'avoid',
           }}
@@ -14707,7 +14707,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
           paddingTop: showDivider ? `${7 * effectiveScale}px` : 0,
           paddingLeft: `${1 * effectiveScale}px`,
           paddingRight: `${4 * effectiveScale}px`,
-          paddingBottom: `${6 * effectiveScale}px`,
+          paddingBottom: `${2 * effectiveScale}px`,
           display: 'flex',
           alignItems: 'flex-start',
           gap: `${10 * effectiveScale}px`,
@@ -14872,6 +14872,21 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         : `${mm(tpl === 'th-shortnote' ? 4.2 : 4.5)} ${mm(tpl === 'th-shortnote' ? 4.2 : 4.5)}`
       : undefined;
 
+  const pageHasFootnoteWords = page.fragments.some((f) => f.kind === 'footnote-words');
+  const customFolioCheck = config.customPageNumbers?.[page.pageNumber];
+  const isFolioVisibleOnPage =
+    page.showFooterNumber &&
+    page.folioNumber !== null &&
+    !(customFolioCheck !== undefined && customFolioCheck.trim() === '');
+  // Pages with [Từ vựng cuối trang] use an ultra-thin bottom margin so vocabulary can sit
+  // cleanly near the bottom edge without crossing the A4 page cut line.
+  const effectiveBottomMm = pageHasFootnoteWords
+    ? Math.min(dimensions.bottomMm, isFolioVisibleOnPage ? 8.0 : 3.5)
+    : dimensions.bottomMm;
+  const folioBottomRefMm = pageHasFootnoteWords
+    ? Math.min(dimensions.bottomMm, 5.2)
+    : dimensions.bottomMm;
+
   return (
     <div
       ref={pageRootRef}
@@ -15001,9 +15016,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             : 1;
         const printableHeightMm = Math.max(
           20,
-          dimensions.heightMm - dimensions.topMm - dimensions.bottomMm
+          dimensions.heightMm - dimensions.topMm - effectiveBottomMm
         );
-        const printableBottomMm = dimensions.heightMm - dimensions.bottomMm;
+        const printableBottomMm = dimensions.heightMm - effectiveBottomMm;
 
         return (
           <div
@@ -15118,7 +15133,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                         transform: 'translateY(-50%)',
                       }}
                     >
-                      Giới hạn lề dưới {config.paperSize}
+                      {pageHasFootnoteWords
+                        ? `Lề dưới siêu mỏng · Từ vựng (${effectiveBottomMm}mm)`
+                        : `Giới hạn lề dưới ${config.paperSize}`}
                     </span>
                   </div>
                 </div>
@@ -15522,7 +15539,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
           className="flex-1 relative z-10 flex flex-col"
           style={{
             paddingTop: mm(dimensions.topMm),
-            paddingBottom: mm(dimensions.bottomMm),
+            paddingBottom: mm(effectiveBottomMm),
             paddingLeft: mm(leftMarginMm),
             paddingRight: mm(rightMarginMm),
           }}
@@ -16714,8 +16731,8 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   boxSizing: 'border-box',
                   flexShrink: 0,
                   marginTop: 'auto',
-                  paddingTop: `${14 * effectiveScale}px`,
-                  marginBottom: `${3 * effectiveScale}px`,
+                  paddingTop: `${8 * effectiveScale}px`,
+                  marginBottom: 0,
                   width: '100%',
                   maxWidth: '100%',
                   overflow: 'hidden',
@@ -16945,7 +16962,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.36),
+                    bottom: mm(folioBottomRefMm * 0.36),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent:
@@ -16987,7 +17004,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.36),
+                    bottom: mm(folioBottomRefMm * 0.36),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17024,7 +17041,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.42),
+                    bottom: mm(folioBottomRefMm * 0.42),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17052,7 +17069,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex justify-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.42),
+                    bottom: mm(folioBottomRefMm * 0.42),
                   }}
                 >
                   <span
@@ -17076,7 +17093,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.42),
+                    bottom: mm(folioBottomRefMm * 0.42),
                     paddingLeft: mm(Math.max(6, leftMarginMm * 0.45)),
                     paddingRight: mm(Math.max(6, rightMarginMm * 0.45)),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17104,7 +17121,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17139,7 +17156,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex justify-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.38),
+                    bottom: mm(folioBottomRefMm * 0.38),
                   }}
                 >
                   <span
@@ -17168,7 +17185,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                   }}
@@ -17224,7 +17241,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex justify-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.4),
+                    bottom: mm(folioBottomRefMm * 0.4),
                   }}
                 >
                   <span
@@ -17253,7 +17270,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center gap-2.5 tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     flexDirection: isOuterRight ? 'row' : 'row-reverse',
@@ -17292,7 +17309,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17324,7 +17341,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex justify-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.3),
+                    bottom: mm(folioBottomRefMm * 0.3),
                   }}
                 >
                   <div
@@ -17375,7 +17392,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.32),
+                    bottom: mm(folioBottomRefMm * 0.32),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     flexDirection: isOuterRight ? 'row' : 'row-reverse',
@@ -17418,7 +17435,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.22),
+                    bottom: mm(folioBottomRefMm * 0.22),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     flexDirection: isOuterRight ? 'row' : 'row-reverse',
@@ -17460,7 +17477,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.38),
+                    bottom: mm(folioBottomRefMm * 0.38),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: 'center',
@@ -17495,7 +17512,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center justify-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.36),
+                    bottom: mm(folioBottomRefMm * 0.36),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                   }}
@@ -17524,7 +17541,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17555,7 +17572,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.4),
+                    bottom: mm(folioBottomRefMm * 0.4),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17605,7 +17622,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.4),
+                    bottom: mm(folioBottomRefMm * 0.4),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17653,7 +17670,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17688,7 +17705,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center justify-between gap-3 tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.38),
+                    bottom: mm(folioBottomRefMm * 0.38),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     flexDirection: isOuterRight ? 'row' : 'row-reverse',
@@ -17736,7 +17753,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               return (
                 <div
                   className="absolute left-0 right-0 flex justify-center tabular-nums"
-                  style={{ bottom: mm(dimensions.bottomMm * 0.42) }}
+                  style={{ bottom: mm(folioBottomRefMm * 0.42) }}
                 >
                   <span
                     title={folioTitle}
@@ -17762,7 +17779,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex items-center tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.34),
+                    bottom: mm(folioBottomRefMm * 0.34),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17864,7 +17881,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 <div
                   className="absolute left-0 right-0 flex tabular-nums"
                   style={{
-                    bottom: mm(dimensions.bottomMm * 0.38),
+                    bottom: mm(folioBottomRefMm * 0.38),
                     paddingLeft: mm(leftMarginMm),
                     paddingRight: mm(rightMarginMm),
                     justifyContent: isOuterRight ? 'flex-end' : 'flex-start',
@@ -17914,7 +17931,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               <div
                 className="absolute left-0 right-0 flex justify-center tabular-nums"
                 style={{
-                  bottom: mm(dimensions.bottomMm * 0.42),
+                  bottom: mm(folioBottomRefMm * 0.42),
                 }}
               >
                 <span
