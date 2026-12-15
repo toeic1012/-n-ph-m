@@ -3414,11 +3414,17 @@ ${getTemplateHtmlCss()}`;
         const headingHtml = isPart7
           ? `    <div class="p7-passage-heading">${escapeHtml(block.passageHeading || block.textType)}${fmtRange ? ` (Questions ${escapeHtml(fmtRange)})` : ''}</div>`
           : `    <div class="p6-leadin">Questions ${escapeHtml(fmtRange)} refer to the following ${escapeHtml(block.textType)}.</div>`;
+        const passageLhStyle =
+          block.lineHeight !== undefined
+            ? ` style="line-height: ${block.lineHeight};"`
+            : isPart7 && config.part7LineHeight !== undefined
+            ? ` style="line-height: ${config.part7LineHeight};"`
+            : '';
         return `  <section class="p6-passage-wrap">
 ${headingHtml}
     <div class="p6-frame">${webHtml}
       <div class="p6-frame-body">${titleHtml}${hdrHtml}
-        <div class="p6-passage-body">
+        <div class="p6-passage-body"${passageLhStyle}>
           ${parasHtml}
         </div>
       </div>
@@ -3529,12 +3535,14 @@ ${renderColHtml(block.items.slice(splitIdx))}
             })
             .join('\n');
 
+        const p7FrameLhStyle =
+          block.lineHeight !== undefined ? ` style="line-height: ${block.lineHeight};"` : '';
         let frameHtml = '';
         if (isSms && block.messages && block.messages.length > 0) {
           const cards = block.messages
             .map((m) => {
               const cls = m.speakerIndex === 1 ? 'right' : m.speakerIndex >= 2 ? 'third' : 'left';
-              return `<div class="p7-sms-row ${cls}"><div class="p7-sms-card"><div class="p7-sms-sender">${escapeHtml(m.sender)}${m.time ? ` (${escapeHtml(m.time)})` : ''}</div><div>${renderHtmlInline(m.text, ipaEnabled, monoCss)}</div></div></div>`;
+              return `<div class="p7-sms-row ${cls}"><div class="p7-sms-card"${p7FrameLhStyle}><div class="p7-sms-sender">${escapeHtml(m.sender)}${m.time ? ` (${escapeHtml(m.time)})` : ''}</div><div>${renderHtmlInline(m.text, ipaEnabled, monoCss)}</div></div></div>`;
             })
             .join('\n');
           frameHtml = `<div class="p7-sms-bezel"><div class="p7-sms-screen">${block.docTitle ? `<div style="text-align:center;font-weight:700;">${renderHtmlInline(block.docTitle, ipaEnabled, monoCss)}</div>` : ''}${cards}</div></div>`;
@@ -3545,7 +3553,7 @@ ${renderColHtml(block.items.slice(splitIdx))}
                 `<div class="p7-chat-msg"><strong>${escapeHtml(m.sender)}</strong>${m.time ? ` [${escapeHtml(m.time)}]` : ''}<div style="padding-left:6pt;">${renderHtmlInline(m.text, ipaEnabled, monoCss)}</div></div>`
             )
             .join('\n');
-          frameHtml = `<div class="p7-chat-win"><div class="p7-chat-bar">${escapeHtml(block.docTitle || 'Online Chat Discussion')}</div><div class="p7-chat-body">${items}</div></div>`;
+          frameHtml = `<div class="p7-chat-win"><div class="p7-chat-bar">${escapeHtml(block.docTitle || 'Online Chat Discussion')}</div><div class="p7-chat-body"${p7FrameLhStyle}>${items}</div></div>`;
         } else {
           const starsHtml = block.starRating
             ? `<div class="p7-stars">${'★'.repeat(Math.floor(block.starRating.rating))}${'☆'.repeat(Math.max(0, block.starRating.max - Math.floor(block.starRating.rating)))}</div>`
@@ -3566,10 +3574,16 @@ ${renderColHtml(block.items.slice(splitIdx))}
               block.menuItems && block.menuItems.length > 0
                 ? `<div class="p7-menu-bar">${block.menuItems.map((m) => `<span class="${m.active ? 'p7-menu-active' : ''}">${escapeHtml(m.label)}</span>`).join('')}</div>`
                 : '';
-            frameHtml = `<div class="p7-browser"><div class="p7-browser-bar"><span>&#9664; &#9654; &#8635;</span><div class="p7-browser-url">${escapeHtml(block.webUrl || 'https://www.example.com')}</div></div>${menuHtml}<div style="padding:8.5pt 11pt;">${innerBody}</div></div>`;
+            const webBodyStyle =
+              block.lineHeight !== undefined
+                ? `padding:8.5pt 11pt;line-height:${block.lineHeight};`
+                : config.part7LineHeight !== undefined
+                ? `padding:8.5pt 11pt;line-height:${config.part7LineHeight};`
+                : 'padding:8.5pt 11pt;';
+            frameHtml = `<div class="p7-browser"><div class="p7-browser-bar"><span>&#9664; &#9654; &#8635;</span><div class="p7-browser-url">${escapeHtml(block.webUrl || 'https://www.example.com')}</div></div>${menuHtml}<div style="${webBodyStyle}">${innerBody}</div></div>`;
           } else {
             const extraCls = isCoupon ? ' p7-coupon' : isInvite ? ' p7-invitation' : isReceipt ? ' p7-receipt' : '';
-            frameHtml = `<div class="p7-frame${extraCls}">${innerBody}</div>`;
+            frameHtml = `<div class="p7-frame${extraCls}"${p7FrameLhStyle}>${innerBody}</div>`;
           }
         }
         return `  <section class="p7-passage-wrap">\n${leadInHtml}    ${frameHtml}\n  </section>`;
@@ -4372,7 +4386,8 @@ ${block.pairs
               .join('\n')}\n\\end{tabular}\\\\[4pt]\\hrule\\vspace{6pt}`
           );
         }
-        const p6LatexStretch = Math.max(1.5, ((config.part6LineHeight ?? 2.45) / 1.2)).toFixed(2);
+        const p6EffectiveLh = block.lineHeight ?? config.part6LineHeight ?? 2.45;
+        const p6LatexStretch = Math.max(1.0, p6EffectiveLh / 1.2).toFixed(2);
         innerLines.push(
           `{\\linespread{${p6LatexStretch}}\\selectfont\n${block.paragraphs.map((p) => renderLatexInline(p, ipaEnabled)).join('\n\n\\vspace{6pt}\n')}\n\\par}`
         );
@@ -4472,8 +4487,13 @@ ${renderLatexCol(block.items.slice(splitIdx))}
           block.showLeadIn && block.questionRange
             ? `\\noindent\\textbf{Questions ${escapeLatex(block.questionRange.replace(/\s*[-–—]\s*/g, '--'))} refer to the following ${escapeLatex(block.textType)}.}\n`
             : '';
+        const p7CustomLh = block.lineHeight ?? config.part7LineHeight;
+        const p7BodyTex =
+          p7CustomLh !== undefined
+            ? `{\\linespread{${Math.max(1.0, p7CustomLh / 1.2).toFixed(2)}}\\selectfont\n${innerLines.join('\n')}\n\\par}`
+            : innerLines.join('\n');
         body.push(`${leadInTex}\\begin{tcolorbox}[arc=0pt,colback=white,colframe=black,boxrule=0.8pt]
-${innerLines.join('\n')}
+${p7BodyTex}
 \\end{tcolorbox}`);
         break;
       }

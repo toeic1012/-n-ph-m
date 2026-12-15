@@ -410,22 +410,51 @@ export const Part7PassageView: React.FC<{
   const secondaryInk = isMono ? '#333333' : mutedCol;
   const headerTint = isMono ? '#F1F5F9' : boxBgCol;
   const bodyFontPt = Math.max(8.5, config.fontSizePt * 0.92);
-  const bodyLineHeight = config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
+  const defaultBodyLineHeight = config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
+  const bodyLineHeight = block.lineHeight ?? defaultBodyLineHeight;
+  const hasCustomFrameLh = block.lineHeight !== undefined;
 
-  const handleEdit = (e: React.MouseEvent) => {
-    const headerMeta = [
+  const alignPrefixLines = (): string[] => {
+    if (block.align === 'center') return ['[Căn giữa]'];
+    if (block.align === 'right') return ['[Căn phải]'];
+    if (block.align === 'justify') return ['[Căn đều]'];
+    if (block.align === 'left') return ['[Căn trái]'];
+    return [];
+  };
+
+  const buildHeaderMeta = (lhVal: number | undefined) =>
+    [
       block.questionRange,
       block.textType,
       block.twoColumn ? '2cot' : undefined,
+      lhVal !== undefined ? `lh=${Number(lhVal.toFixed(2))}` : undefined,
     ]
       .filter(Boolean)
       .join(' | ');
+
+  const applyPart7LineHeight = (nextVal: number | undefined) => {
+    if (!onUpdateBlockLines) return;
+    const clamped =
+      nextVal === undefined
+        ? undefined
+        : Math.round(Math.min(2.8, Math.max(1.15, nextVal)) * 100) / 100;
+    const meta = buildHeaderMeta(clamped);
+    const tag = meta ? `[Đoạn Part 7: ${meta}]` : '[Đoạn Part 7]';
+    onUpdateBlockLines(block.lineStart, block.lineEnd, [
+      ...alignPrefixLines(),
+      tag,
+      ...block.rawBodyLines,
+    ]);
+  };
+
+  const handleEdit = (e: React.MouseEvent) => {
+    const headerMeta = buildHeaderMeta(block.lineHeight);
     startEdit(e, {
       key: block.id,
       title: headerMeta,
       body: block.rawBodyLines.join('\n'),
       fieldLabels: {
-        title: 'Cấu hình đoạn Part 7 (vd: 147-148 | notice hoặc e-mail hoặc 155-157 | article | 2cot)',
+        title: 'Cấu hình đoạn Part 7 (vd: 147-148 | notice | lh=1.65 hoặc 155-157 | article | 2cot | lh=1.8)',
         body: 'Nội dung đoạn văn (hỗ trợ [Tiêu đề:], [Web:], [Menu:], [Sao:], [Chữ ký:], bảng Markdown, SMS/Chat...)',
       },
       multiline: true,
@@ -433,7 +462,11 @@ export const Part7PassageView: React.FC<{
         const meta = (title || headerMeta).trim();
         const tag = meta ? `[Đoạn Part 7: ${meta}]` : '[Đoạn Part 7]';
         const outBody = body.replace(/\r\n/g, '\n').split('\n');
-        onUpdateBlockLines?.(block.lineStart, block.lineEnd, [tag, ...outBody]);
+        onUpdateBlockLines?.(block.lineStart, block.lineEnd, [
+          ...alignPrefixLines(),
+          tag,
+          ...outBody,
+        ]);
       },
     });
   };
@@ -1530,18 +1563,92 @@ export const Part7PassageView: React.FC<{
     );
   };
 
+  const hoverLineHeightBar =
+    canEdit && onUpdateBlockLines ? (
+      <div
+        className="no-print absolute right-1.5 top-0 z-20 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 shadow-sm opacity-0 group-hover/p7:opacity-100 focus-within:opacity-100 transition-opacity"
+        style={{ fontFamily: headingCss }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+          Dãn dòng:
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            applyPart7LineHeight(bodyLineHeight - 0.1);
+          }}
+          className="w-4 h-4 flex items-center justify-center rounded border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+          title="Thu hẹp giãn dòng khung Part 7 này (-0.10)"
+        >
+          −
+        </button>
+        <span className="font-mono tabular-nums text-[10px] font-bold text-[#1E3A5F] min-w-[30px] text-center">
+          {bodyLineHeight.toFixed(2)}×
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            applyPart7LineHeight(bodyLineHeight + 0.1);
+          }}
+          className="w-4 h-4 flex items-center justify-center rounded border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+          title="Tăng giãn dòng khung Part 7 này (+0.10)"
+        >
+          +
+        </button>
+        <div className="h-3 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
+        {[1.25, 1.45, 1.65, 1.9, 2.2].map((v) => {
+          const active = hasCustomFrameLh && Math.abs(bodyLineHeight - v) < 0.02;
+          return (
+            <button
+              key={v}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                applyPart7LineHeight(v);
+              }}
+              className={`px-1 py-0.5 text-[9.5px] font-mono tabular-nums font-semibold rounded transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              title={`Đặt giãn dòng riêng khung Part 7 này thành ${v}×`}
+            >
+              {v}
+            </button>
+          );
+        })}
+        {hasCustomFrameLh && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              applyPart7LineHeight(undefined);
+            }}
+            className="ml-0.5 px-1 py-0.5 text-[9.5px] font-semibold rounded text-amber-700 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+            title="Đặt lại về giãn dòng Part 7 chung"
+          >
+            ↺
+          </button>
+        )}
+      </div>
+    ) : null;
+
   return (
     <section
       title={canEdit ? 'Nhấp để chỉnh sửa đoạn văn Part 7' : undefined}
       onClick={handleEdit}
-      className={hoverEditClass}
+      className={`relative group/p7 ${hoverEditClass}`}
       style={{
         marginTop: isFirstOnPage ? 0 : mm(2.2),
         marginBottom: mm(2.8),
         textAlign: block.align ?? 'left',
       }}
     >
-      {block.showLeadIn && block.questionRange && (
+      {hoverLineHeightBar}
+      {block.showLeadIn && block.questionRange ? (
         <div
           style={{
             fontFamily: bodyCss,
@@ -1558,7 +1665,25 @@ export const Part7PassageView: React.FC<{
             Questions {formatRangeEnDash(block.questionRange)}
           </span>{' '}
           refer to the following {block.textType}.
+          {canEdit && hasCustomFrameLh && (
+            <span
+              className="no-print ml-2 inline-block align-middle rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-[#1E3A5F] group-hover/p7:opacity-0 transition-opacity"
+              style={{ fontFamily: headingCss, lineHeight: 1.1 }}
+            >
+              Dãn dòng: {bodyLineHeight.toFixed(2)}×
+            </span>
+          )}
         </div>
+      ) : (
+        canEdit &&
+        hasCustomFrameLh && (
+          <span
+            className="no-print pointer-events-none absolute right-1.5 top-1 z-10 rounded border border-emerald-200 bg-emerald-50/95 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-[#1E3A5F] group-hover/p7:opacity-0 transition-opacity"
+            style={{ fontFamily: headingCss, lineHeight: 1.1 }}
+          >
+            Dãn dòng: {bodyLineHeight.toFixed(2)}×
+          </span>
+        )
       )}
       {renderDocumentFrame()}
     </section>

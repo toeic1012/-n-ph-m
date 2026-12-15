@@ -305,9 +305,10 @@ function estimateBlockBaseHeight(
     case 'part6-passage': {
       const innerW = Math.max(40, contentWidthMm - 10);
       const p6Lh =
-        block.passageMode === 'part7'
+        block.lineHeight ??
+        (block.passageMode === 'part7'
           ? (config.part7LineHeight ?? config.part6LineHeight ?? 2.45)
-          : (config.part6LineHeight ?? 2.45);
+          : (config.part6LineHeight ?? 2.45));
       const passageLineMm = Math.max(9.2, config.fontSizePt * 0.96) * p6Lh * PT_TO_MM;
       let h = 13.5; // Lead-in sentence + frame padding/margins
       if (block.webBreadcrumb) h += 7.5;
@@ -372,7 +373,7 @@ function estimateBlockBaseHeight(
     case 'part7-passage': {
       const innerW = Math.max(40, contentWidthMm - 12);
       const bodyFontPt = Math.max(8.5, config.fontSizePt * 0.92);
-      const p7Lh = config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
+      const p7Lh = block.lineHeight ?? config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
       const lineMm = bodyFontPt * p7Lh * PT_TO_MM;
       let h = 9; // outer padding + margins
       if (block.showLeadIn && block.questionRange) h += 6.5;

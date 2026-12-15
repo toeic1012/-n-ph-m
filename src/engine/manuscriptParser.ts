@@ -1249,14 +1249,27 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       let questionRange: string | undefined;
       let textType = 'text';
       let twoColumn = false;
+      let blockLineHeight: number | undefined;
 
       const remainingMeta: string[] = [];
       for (const mp of metaParts) {
         if (/^2\s*(?:cot|cột|col|columns?)$/i.test(mp)) {
           twoColumn = true;
-        } else {
-          remainingMeta.push(mp);
+          continue;
         }
+        const lhMatch = mp.match(
+          /^(?:lh|line-?height|gi[aã]n\s*d[oò]ng|d[aã]n\s*d[oò]ng|gi[aã]n|dd)\s*[:=]\s*([0-9]+(?:[.,][0-9]+)?)\s*x?$/i
+        );
+        const shortLhMatch = !lhMatch ? mp.match(/^([1-3](?:[.,][0-9]{1,2})?)x$/i) : null;
+        const rawVal = lhMatch?.[1] ?? shortLhMatch?.[1];
+        if (rawVal !== undefined && blockLineHeight === undefined) {
+          const parsedVal = parseFloat(rawVal.replace(',', '.'));
+          if (Number.isFinite(parsedVal) && parsedVal >= 1.0 && parsedVal <= 4.0) {
+            blockLineHeight = Math.round(Math.min(3.5, Math.max(1.1, parsedVal)) * 100) / 100;
+            continue;
+          }
+        }
+        remainingMeta.push(mp);
       }
       if (remainingMeta.length >= 2) {
         questionRange = remainingMeta[0];
@@ -1416,6 +1429,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
         ...(messages ? { messages } : {}),
         bodyNodes,
         rawBodyLines: trimmedRaw,
+        ...(blockLineHeight !== undefined ? { lineHeight: blockLineHeight } : {}),
         lineStart: blockStart,
         lineEnd: actualLineEnd,
         ...(blockAlign ? { align: blockAlign } : {}),
@@ -1668,7 +1682,24 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     if (part6PassageMatch) {
       const isPart7Passage = Boolean(part6PassageMatch[2]);
       const metaRaw = (part6PassageMatch[3] || '').trim();
-      const metaParts = metaRaw.split('|').map((s) => s.trim()).filter(Boolean);
+      const rawMetaParts = metaRaw.split('|').map((s) => s.trim()).filter(Boolean);
+      let blockLineHeight: number | undefined;
+      const metaParts: string[] = [];
+      for (const part of rawMetaParts) {
+        const lhMatch = part.match(
+          /^(?:lh|line-?height|gi[aã]n\s*d[oò]ng|d[aã]n\s*d[oò]ng|gi[aã]n|dd)\s*[:=]\s*([0-9]+(?:[.,][0-9]+)?)\s*x?$/i
+        );
+        const shortLhMatch = !lhMatch ? part.match(/^([1-3](?:[.,][0-9]{1,2})?)x$/i) : null;
+        const rawVal = lhMatch?.[1] ?? shortLhMatch?.[1];
+        if (rawVal !== undefined && blockLineHeight === undefined) {
+          const parsedVal = parseFloat(rawVal.replace(',', '.'));
+          if (Number.isFinite(parsedVal) && parsedVal >= 1.0 && parsedVal <= 4.0) {
+            blockLineHeight = Math.round(Math.min(3.5, Math.max(1.1, parsedVal)) * 100) / 100;
+            continue;
+          }
+        }
+        metaParts.push(part);
+      }
       const questionRange =
         isPart7Passage && metaParts.length === 1
           ? ''
@@ -1793,6 +1824,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
         emailHeaders,
         paragraphs,
         rawBodyLines: trimmedRaw,
+        ...(blockLineHeight !== undefined ? { lineHeight: blockLineHeight } : {}),
         lineStart: blockStart,
         lineEnd: Math.max(blockStart, Math.min(actualLineEnd, endLineIdx + (actualLineEnd - endLineIdx))),
         ...(blockAlign ? { align: blockAlign } : {}),

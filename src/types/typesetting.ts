@@ -367,6 +367,7 @@ export interface Part6PassageBlock extends BaseBlock {
   emailHeaders: { label: string; value: string }[];
   paragraphs: string[];
   rawBodyLines: string[];
+  lineHeight?: number;
 }
 
 export interface Part6QuestionItem {
@@ -439,6 +440,7 @@ export interface Part7PassageBlock extends BaseBlock {
   messages?: Part7MessageItem[]; // For text-message chain / text message / online chat discussion / chat
   bodyNodes: Part7BodyNode[];
   rawBodyLines: string[];
+  lineHeight?: number;
 }
 
 export interface Part7QuestionItem {

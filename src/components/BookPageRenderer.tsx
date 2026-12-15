@@ -13374,9 +13374,204 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
 
       case 'part6-passage': {
         const key = frag.block.id;
+        const isPart7 = frag.block.passageMode === 'part7';
+        const defaultPassageLh =
+          tpl === 'toeic-1012'
+            ? isPart7
+              ? (config.part7LineHeight ?? Math.max(1.65, config.lineHeight))
+              : (config.part6LineHeight ?? 1.65)
+            : isPart7
+            ? (config.part7LineHeight ?? config.part6LineHeight ?? 2.45)
+            : (config.part6LineHeight ?? 2.45);
+        const effectivePassageLh = frag.block.lineHeight ?? defaultPassageLh;
+        const hasCustomFrameLh = frag.block.lineHeight !== undefined;
+
+        const stripLhToken = (metaStr: string) =>
+          metaStr
+            .split('|')
+            .map((s) => s.trim())
+            .filter(
+              (part) =>
+                part &&
+                !/^(?:lh|line-?height|gi[aã]n\s*d[oò]ng|d[aã]n\s*d[oò]ng|gi[aã]n|dd)\s*[:=]\s*[0-9]+(?:[.,][0-9]+)?\s*x?$/i.test(
+                  part
+                ) &&
+                !/^[1-3](?:[.,][0-9]{1,2})?x$/i.test(part)
+            )
+            .join(' | ');
+
+        const buildHeaderMeta = (baseMeta: string, lhVal: number | undefined) => {
+          const clean = stripLhToken(baseMeta);
+          if (lhVal === undefined) return clean;
+          const fmtLh = Number(lhVal.toFixed(2)).toString();
+          return clean ? `${clean} | lh=${fmtLh}` : `lh=${fmtLh}`;
+        };
+
+        const baseMetaText = frag.block.questionRange
+          ? `${frag.block.questionRange} | ${frag.block.textType}`
+          : frag.block.textType;
+        const tagPrefix = isPart7 ? 'Văn bản' : 'Đoạn Part 6';
+
+        const applyPart6LineHeight = (nextVal: number | undefined) => {
+          if (!onUpdateBlockLines) return;
+          const clamped =
+            nextVal === undefined
+              ? undefined
+              : Math.round(Math.min(3.2, Math.max(1.15, nextVal)) * 100) / 100;
+          const metaSource =
+            editing?.key === key && editing.title ? editing.title : baseMetaText;
+          const nextMeta = buildHeaderMeta(metaSource, clamped);
+          const alignLine = frag.block.align ? [alignmentToTag(frag.block.align)] : [];
+          const bodyLines =
+            editing?.key === key
+              ? editing.body.replace(/\r\n/g, '\n').split('\n')
+              : frag.block.rawBodyLines;
+          onUpdateBlockLines(frag.block.lineStart, frag.block.lineEnd, [
+            ...alignLine,
+            `[${tagPrefix}: ${nextMeta}]`,
+            ...bodyLines,
+          ]);
+          if (editing?.key === key) {
+            setEditing((prev) =>
+              prev && prev.key === key ? { ...prev, title: nextMeta } : prev
+            );
+          }
+        };
+
         if (editing?.key === key) {
-          return <div key={`${key}-${idx}`}>{renderInlineEditorBox(editing)}</div>;
+          const p6FramePresets = [1.5, 1.8, 2.1, 2.45, 2.8];
+          return (
+            <div key={`${key}-${idx}`} style={{ width: '100%', boxSizing: 'border-box' }}>
+              <div
+                className="no-print mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
+                style={{ fontFamily: pairing.labelSansCss }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold text-[#1E3A5F] whitespace-nowrap">
+                    Giãn dòng riêng khung này:
+                  </span>
+                  <input
+                    type="range"
+                    min={1.15}
+                    max={3.2}
+                    step={0.05}
+                    value={effectivePassageLh}
+                    onChange={(e) => applyPart6LineHeight(parseFloat(e.target.value))}
+                    className="w-24 accent-[#1E3A5F] cursor-pointer"
+                  />
+                  <span className="font-mono tabular-nums font-bold text-[#1E3A5F] min-w-[36px]">
+                    {effectivePassageLh.toFixed(2)}×
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {p6FramePresets.map((v) => {
+                    const active = hasCustomFrameLh && Math.abs(effectivePassageLh - v) < 0.02;
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => applyPart6LineHeight(v)}
+                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {v}×
+                      </button>
+                    );
+                  })}
+                  {hasCustomFrameLh && (
+                    <button
+                      type="button"
+                      onClick={() => applyPart6LineHeight(undefined)}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-medium border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
+                      title="Quay về mức giãn dòng Part 6 chung"
+                    >
+                      Theo chung
+                    </button>
+                  )}
+                </div>
+              </div>
+              {renderInlineEditorBox(editing)}
+            </div>
+          );
         }
+
+        const hoverLineHeightBar =
+          canEdit && onUpdateBlockLines ? (
+            <div
+              className="no-print absolute right-1.5 top-0 z-20 flex items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-1.5 py-0.5 shadow-sm opacity-0 group-hover/p6:opacity-100 focus-within:opacity-100 transition-opacity"
+              style={{ fontFamily: pairing.labelSansCss }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <span className="text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                Dãn dòng:
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  applyPart6LineHeight(effectivePassageLh - 0.1);
+                }}
+                className="w-4 h-4 flex items-center justify-center rounded border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                title="Thu hẹp giãn dòng khung này (-0.10)"
+              >
+                −
+              </button>
+              <span className="font-mono tabular-nums text-[10px] font-bold text-[#1E3A5F] min-w-[30px] text-center">
+                {effectivePassageLh.toFixed(2)}×
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  applyPart6LineHeight(effectivePassageLh + 0.1);
+                }}
+                className="w-4 h-4 flex items-center justify-center rounded border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                title="Tăng giãn dòng khung này (+0.10)"
+              >
+                +
+              </button>
+              <div className="h-3 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
+              {[1.5, 1.8, 2.1, 2.45, 2.8].map((v) => {
+                const active = hasCustomFrameLh && Math.abs(effectivePassageLh - v) < 0.02;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      applyPart6LineHeight(v);
+                    }}
+                    className={`px-1 py-0.5 text-[9.5px] font-mono tabular-nums font-semibold rounded transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#1E3A5F] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                    title={`Đặt giãn dòng riêng khung này thành ${v}×`}
+                  >
+                    {v}
+                  </button>
+                );
+              })}
+              {hasCustomFrameLh && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    applyPart6LineHeight(undefined);
+                  }}
+                  className="ml-0.5 px-1 py-0.5 text-[9.5px] font-semibold rounded text-amber-700 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                  title="Đặt lại về giãn dòng Part 6 chung"
+                >
+                  ↺
+                </button>
+              )}
+            </div>
+          ) : null;
+
         const formattedRange = frag.block.questionRange.replace(/\s*[-–—]\s*/g, '–');
         const isComic = tpl === 'th-comic';
         const isPlayful =
@@ -13414,18 +13609,15 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         const leadInCol = isBwPhotocopy ? '#000000' : textCol;
         const bodyInk = isBwPhotocopy ? '#000000' : textCol;
 
-        const isPart7 = frag.block.passageMode === 'part7';
         const editPassageHandler = (e: React.MouseEvent) =>
           startEdit(e, {
             key,
-            title: frag.block.questionRange
-              ? `${frag.block.questionRange} | ${frag.block.textType}`
-              : frag.block.textType,
+            title: buildHeaderMeta(baseMetaText, frag.block.lineHeight),
             body: frag.block.rawBodyLines.join('\n'),
             fieldLabels: {
               title: isPart7
-                ? 'Phạm vi câu & Tiêu đề văn bản (vd: 176-180 | Email 1 hoặc Notice)'
-                : 'Phạm vi câu & Loại văn bản (vd: 139-142 | e-mail)',
+                ? 'Phạm vi câu, Tiêu đề & giãn dòng riêng (vd: 176-180 | Email 1 | lh=1.85)'
+                : 'Phạm vi câu, Loại văn bản & giãn dòng riêng (vd: 139-142 | e-mail | lh=1.85)',
               body: 'Nội dung văn bản (hỗ trợ To:/From:/Date:/Subject:, [Tiêu đề:...], [Web:...], [blank:131])',
             },
             multiline: true,
@@ -13433,13 +13625,9 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
             align: frag.block.align,
             onSave: ({ title, body, align }) => {
               const meta =
-                title?.trim() ||
-                (frag.block.questionRange
-                  ? `${frag.block.questionRange} | ${frag.block.textType}`
-                  : frag.block.textType);
+                title?.trim() || buildHeaderMeta(baseMetaText, frag.block.lineHeight);
               const bodyLines = body.replace(/\r\n/g, '\n').split('\n');
               const alignLine = align ? [alignmentToTag(align)] : [];
-              const tagPrefix = isPart7 ? 'Đoạn Part 7' : 'Đoạn Part 6';
               onUpdateBlockLines?.(frag.block.lineStart, frag.block.lineEnd, [
                 ...alignLine,
                 `[${tagPrefix}: ${meta}]`,
@@ -13466,7 +13654,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   : undefined
               }
               onClick={editPassageHandler}
-              className={hoverEditClass}
+              className={`relative group/p6 ${hoverEditClass}`}
               style={{
                 backgroundColor: '#FFFFFF',
                 color: '#111111',
@@ -13479,6 +13667,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                 textAlign: frag.block.align ?? 'left',
               }}
             >
+              {hoverLineHeightBar}
               {/* Part 6 lead-in OR Part 7 bold black document type heading */}
               {!isPart7 ? (
                 <div
@@ -13605,9 +13794,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   style={{
                     fontFamily: pairing.bodyCss,
                     fontSize: pt(typo.bodyPt),
-                    lineHeight: isPart7
-                      ? (config.part7LineHeight ?? Math.max(1.65, config.lineHeight))
-                      : (config.part6LineHeight ?? 1.65),
+                    lineHeight: effectivePassageLh,
                     color: '#111111',
                   }}
                 >
@@ -13634,37 +13821,15 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
           <section
             key={`${key}-${idx}`}
             title={canEdit ? 'Nhấp để chỉnh sửa khung đoạn văn Part 6' : undefined}
-            onClick={(e) =>
-              startEdit(e, {
-                key,
-                title: `${frag.block.questionRange} | ${frag.block.textType}`,
-                body: frag.block.rawBodyLines.join('\n'),
-                fieldLabels: {
-                  title: 'Phạm vi câu & Loại văn bản (vd: 139-142 | e-mail)',
-                  body: 'Nội dung đoạn văn (hỗ trợ To:/From:/Date:/Subject:, [Tiêu đề:...], [Web:...], [blank:139])',
-                },
-                multiline: true,
-                allowAlign: true,
-                align: frag.block.align,
-                onSave: ({ title, body, align }) => {
-                  const meta = title?.trim() || `${frag.block.questionRange} | ${frag.block.textType}`;
-                  const bodyLines = body.replace(/\r\n/g, '\n').split('\n');
-                  const alignLine = align ? [alignmentToTag(align)] : [];
-                  onUpdateBlockLines?.(frag.block.lineStart, frag.block.lineEnd, [
-                    ...alignLine,
-                    `[Đoạn Part 6: ${meta}]`,
-                    ...bodyLines,
-                  ]);
-                },
-              })
-            }
-            className={hoverEditClass}
+            onClick={editPassageHandler}
+            className={`relative group/p6 ${hoverEditClass}`}
             style={{
               marginTop: isFirstOnPage ? 0 : mm(3),
               marginBottom: mm(3.6),
               textAlign: frag.block.align ?? 'left',
             }}
           >
+            {hoverLineHeightBar}
             {/* Lead-in ETS sentence */}
             <div
               style={{
@@ -13678,6 +13843,14 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
               }}
             >
               Questions {formattedRange} refer to the following {frag.block.textType}.
+              {canEdit && hasCustomFrameLh && (
+                <span
+                  className="no-print ml-2 inline-block align-middle rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[9px] font-mono font-semibold text-[#1E3A5F] group-hover/p6:opacity-0 transition-opacity"
+                  style={{ fontFamily: pairing.labelSansCss, lineHeight: 1.1 }}
+                >
+                  Dãn dòng: {effectivePassageLh.toFixed(2)}×
+                </span>
+              )}
             </div>
 
             {/* Passage Frame */}
@@ -13802,10 +13975,7 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
                   style={{
                     fontFamily: pairing.bodyCss,
                     fontSize: pt(Math.max(9.2, config.fontSizePt * 0.96)),
-                    lineHeight:
-                      frag.block.passageMode === 'part7'
-                        ? (config.part7LineHeight ?? config.part6LineHeight ?? 2.45)
-                        : (config.part6LineHeight ?? 2.45),
+                    lineHeight: effectivePassageLh,
                     paddingTop: mm(1.2),
                     paddingBottom: mm(1.2),
                     color: bodyInk,
@@ -14075,6 +14245,120 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
       case 'part7-end': {
         const key = frag.block.id;
         if (editing?.key === key) {
+          if (frag.kind === 'part7-passage') {
+            const p7Block = frag.block;
+            const defaultP7Lh =
+              config.part7LineHeight ?? Math.max(1.42, config.lineHeight * 0.95);
+            const effP7Lh = p7Block.lineHeight ?? defaultP7Lh;
+            const hasCustomP7Lh = p7Block.lineHeight !== undefined;
+
+            const stripP7LhToken = (metaStr: string) =>
+              metaStr
+                .split('|')
+                .map((s) => s.trim())
+                .filter(
+                  (part) =>
+                    part &&
+                    !/^(?:lh|line-?height|gi[aã]n\s*d[oò]ng|d[aã]n\s*d[oò]ng|gi[aã]n|dd)\s*[:=]\s*[0-9]+(?:[.,][0-9]+)?\s*x?$/i.test(
+                      part
+                    ) &&
+                    !/^[1-3](?:[.,][0-9]{1,2})?x$/i.test(part)
+                )
+                .join(' | ');
+
+            const applyP7EditorLineHeight = (nextVal: number | undefined) => {
+              if (!onUpdateBlockLines) return;
+              const clamped =
+                nextVal === undefined
+                  ? undefined
+                  : Math.round(Math.min(2.8, Math.max(1.15, nextVal)) * 100) / 100;
+              const baseMeta = stripP7LhToken(
+                editing.title ||
+                  [
+                    p7Block.questionRange,
+                    p7Block.textType,
+                    p7Block.twoColumn ? '2cot' : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')
+              );
+              const nextMeta =
+                clamped === undefined
+                  ? baseMeta
+                  : baseMeta
+                  ? `${baseMeta} | lh=${Number(clamped.toFixed(2))}`
+                  : `lh=${Number(clamped.toFixed(2))}`;
+              const alignLine = p7Block.align ? [alignmentToTag(p7Block.align)] : [];
+              const tag = nextMeta ? `[Đoạn Part 7: ${nextMeta}]` : '[Đoạn Part 7]';
+              const bodyLines = editing.body.replace(/\r\n/g, '\n').split('\n');
+              onUpdateBlockLines(p7Block.lineStart, p7Block.lineEnd, [
+                ...alignLine,
+                tag,
+                ...bodyLines,
+              ]);
+              setEditing((prev) =>
+                prev && prev.key === key ? { ...prev, title: nextMeta } : prev
+              );
+            };
+
+            return (
+              <div key={`${key}-${idx}`} style={{ width: '100%', boxSizing: 'border-box' }}>
+                <div
+                  className="no-print mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
+                  style={{ fontFamily: pairing.labelSansCss }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-[#1E3A5F] whitespace-nowrap">
+                      Giãn dòng riêng khung Part 7 này:
+                    </span>
+                    <input
+                      type="range"
+                      min={1.15}
+                      max={2.8}
+                      step={0.05}
+                      value={effP7Lh}
+                      onChange={(e) => applyP7EditorLineHeight(parseFloat(e.target.value))}
+                      className="w-24 accent-[#1E3A5F] cursor-pointer"
+                    />
+                    <span className="font-mono tabular-nums font-bold text-[#1E3A5F] min-w-[36px]">
+                      {effP7Lh.toFixed(2)}×
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {[1.25, 1.45, 1.65, 1.9, 2.2].map((v) => {
+                      const active = hasCustomP7Lh && Math.abs(effP7Lh - v) < 0.02;
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => applyP7EditorLineHeight(v)}
+                          className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-medium border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {v}×
+                        </button>
+                      );
+                    })}
+                    {hasCustomP7Lh && (
+                      <button
+                        type="button"
+                        onClick={() => applyP7EditorLineHeight(undefined)}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-medium border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
+                        title="Quay về mức giãn dòng Part 7 chung"
+                      >
+                        Theo chung
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {renderInlineEditorBox(editing)}
+              </div>
+            );
+          }
           return <div key={`${key}-${idx}`}>{renderInlineEditorBox(editing)}</div>;
         }
         const p7Ctx: Part7RenderContext = {
