@@ -37,7 +37,7 @@ function splitIpaAndCode(
   // 9: `code`
   // 10: /ipa_with_phonetics/
   const subRegex =
-    /(<br\s*\/?>|\[br\]|\r?\n)|\[blank:\s*([^\]]+)\]|\[_{2,}\s*([^\s_\]]+)\s*_{2,}\]|\[ins:\s*([1-4])\]|(?:—|–|--)\s*\[([1-4])\]\s*(?:—|–|--)|(?<=^|[\s("“])\[([1-4])\](?=$|[\s.,;!?)"”])|(\[(?:x|X| )\])|\[IPA:\s*([^\]]+)\]|`([^`]+)`|(\/[^/\n]{1,40}\/)/gi;
+    /(<\/?br\s*\/?>|\[br\]|\r?\n)|\[blank:\s*([^\]]+)\]|\[_{2,}\s*([^\s_\]]+)\s*_{2,}\]|\[ins:\s*([1-4])\]|(?:—|–|--)\s*\[([1-4])\]\s*(?:—|–|--)|(?<=^|[\s("“])\[([1-4])\](?=$|[\s.,;!?)"”])|(\[(?:x|X| )\])|\[IPA:\s*([^\]]+)\]|`([^`]+)`|(\/[^\s/\n<>`[\]](?:[^/\n<>`[\]]{0,38}[^\s/\n<>`[\]])?\/)/gi;
   let last = 0;
   let m: RegExpExecArray | null;
 
@@ -74,7 +74,12 @@ function splitIpaAndCode(
       if (ipaFontEnabled && IPA_CHAR_REGEX.test(candidate)) {
         out.push({ text: candidate, bold, italic, color, isIpa: true });
       } else {
-        out.push({ text: candidate, bold, italic, color });
+        // Not a valid IPA transcription: emit only the leading '/' and rewind
+        // so inline markers (<br>, `code`, real /IPA/) inside are never swallowed.
+        out.push({ text: '/', bold, italic, color });
+        subRegex.lastIndex = m.index + 1;
+        last = m.index + 1;
+        continue;
       }
     }
     last = m.index + m[0].length;
