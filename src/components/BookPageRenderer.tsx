@@ -6889,6 +6889,316 @@ export const BookPageRenderer: React.FC<BookPageRendererProps> = ({
         );
       }
 
+      case 'quote': {
+        const key = frag.block.id;
+        const qBlock = frag.block;
+        const styleVariant = qBlock.styleVariant || 'classic';
+        const tagLabel = qBlock.tagLabel || 'Châm ngôn';
+
+        const variantToMetaToken = (v: 'classic' | 'script' | 'minimal') =>
+          v === 'script' ? 'thư pháp' : v === 'minimal' ? 'tối giản' : '';
+
+        const buildQuoteHeader = (
+          attrText: string | undefined,
+          variant: 'classic' | 'script' | 'minimal'
+        ) => {
+          const cleanAttr = (attrText || '').trim();
+          const styleTok = variantToMetaToken(variant);
+          const parts = [cleanAttr, styleTok].filter(Boolean);
+          return parts.length > 0 ? `[${tagLabel}: ${parts.join(' | ')}]` : `[${tagLabel}]`;
+        };
+
+        const applyQuoteStyle = (nextVariant: 'classic' | 'script' | 'minimal') => {
+          if (!onUpdateBlockLines) return;
+          const alignLine = qBlock.align ? [alignmentToTag(qBlock.align)] : [];
+          const attrSrc = editing?.key === key ? editing.title : qBlock.attribution;
+          const bodyLines =
+            editing?.key === key
+              ? editing.body.replace(/\r\n/g, '\n').split('\n')
+              : qBlock.lines;
+          onUpdateBlockLines(qBlock.lineStart, qBlock.lineEnd, [
+            ...alignLine,
+            buildQuoteHeader(attrSrc, nextVariant),
+            ...bodyLines,
+          ]);
+        };
+
+        if (editing?.key === key) {
+          return (
+            <div key={`${key}-${idx}`} style={{ width: '100%', boxSizing: 'border-box' }}>
+              <div
+                className="no-print mb-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px]"
+                style={{ fontFamily: pairing.labelSansCss }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="font-semibold text-[#1E3A5F]">Kiểu chữ nghiêng cách điệu:</span>
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: 'classic', label: 'Cổ điển' },
+                      { id: 'script', label: 'Thư pháp' },
+                      { id: 'minimal', label: 'Tối giản' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => applyQuoteStyle(opt.id)}
+                      className={`px-2 py-0.5 rounded font-medium border transition-colors cursor-pointer ${
+                        styleVariant === opt.id
+                          ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {renderInlineEditorBox(editing)}
+            </div>
+          );
+        }
+
+        const isScript = styleVariant === 'script';
+        const isMinimal = styleVariant === 'minimal';
+        const inkColor = isBwPhotocopy ? '#111111' : primaryCol;
+        const bodyInkColor = isBwPhotocopy ? '#111111' : textCol;
+        const subtleRuleColor = isBwPhotocopy ? '#333333' : borderCol;
+        const accentRuleColor = isBwPhotocopy ? '#111111' : primaryCol;
+        const surfaceBg = isBwPhotocopy ? '#FAFAFA' : boxBgCol;
+        const resolvedAlign = qBlock.align ?? (isMinimal ? 'left' : 'center');
+
+        const quoteFontFamily = isScript
+          ? `'Dancing Script', 'Cormorant Garamond', Georgia, cursive`
+          : isMinimal
+          ? `'Playfair Display', 'Lora', Georgia, serif`
+          : `'Cormorant Garamond', 'Playfair Display', 'Lora', Georgia, serif`;
+        const quoteFontSizePt = isScript
+          ? typo.bodyPt * 1.32
+          : isMinimal
+          ? typo.bodyPt * 1.08
+          : typo.bodyPt * 1.22;
+
+        const hoverStyleBar =
+          canEdit && onUpdateBlockLines ? (
+            <div
+              className="no-print absolute right-1.5 top-1 z-20 flex items-center gap-0.5 rounded-md border border-slate-200 bg-white/95 px-1 py-0.5 shadow-sm opacity-0 group-hover/quote:opacity-100 focus-within:opacity-100 transition-opacity"
+              style={{ fontFamily: pairing.labelSansCss }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {(
+                [
+                  { id: 'classic', label: 'Cổ điển' },
+                  { id: 'script', label: 'Thư pháp' },
+                  { id: 'minimal', label: 'Tối giản' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    applyQuoteStyle(opt.id);
+                  }}
+                  className={`px-1.5 py-0.5 text-[9.5px] font-semibold rounded transition-colors cursor-pointer ${
+                    styleVariant === opt.id
+                      ? 'bg-[#1E3A5F] text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                  title={`Chuyển sang kiểu ${opt.label}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          ) : null;
+
+        return (
+          <figure
+            key={`${key}-${idx}`}
+            title={
+              canEdit
+                ? 'Nhấp để sửa ca dao / tục ngữ / châm ngôn hoặc chọn kiểu Cổ điển · Thư pháp · Tối giản'
+                : undefined
+            }
+            onClick={(e) =>
+              startEdit(e, {
+                key,
+                title: qBlock.attribution || '',
+                body: qBlock.lines.join('\n'),
+                fieldLabels: {
+                  title: 'Nguồn / Tác giả (để trống nếu không cần, vd: Ca dao Việt Nam)',
+                  body: 'Nội dung nhiều hàng (mỗi dòng 1 câu ca dao / tục ngữ / châm ngôn; gõ --- để tạo vạch ngăn khổ)',
+                },
+                multiline: true,
+                allowAlign: true,
+                align: qBlock.align,
+                onSave: ({ title, body, align }) => {
+                  const alignLine = align ? [alignmentToTag(align)] : [];
+                  const outLines = body
+                    .replace(/\r\n/g, '\n')
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter((l) => l.length > 0);
+                  onUpdateBlockLines?.(qBlock.lineStart, qBlock.lineEnd, [
+                    ...alignLine,
+                    buildQuoteHeader(title, styleVariant),
+                    ...(outLines.length > 0 ? outLines : ['...']),
+                  ]);
+                },
+              })
+            }
+            className={`relative group/quote ${hoverEditClass}`}
+            style={{
+              position: 'relative',
+              marginTop: isFirstOnPage ? 0 : mm(3.6),
+              marginBottom: mm(3.8),
+              marginLeft: 0,
+              marginRight: 0,
+              backgroundColor: surfaceBg,
+              borderTop: isMinimal
+                ? `${0.5 * effectiveScale}pt solid ${subtleRuleColor}`
+                : `${1.25 * effectiveScale}pt solid ${accentRuleColor}`,
+              borderBottom: isMinimal
+                ? `${0.5 * effectiveScale}pt solid ${subtleRuleColor}`
+                : `${1.25 * effectiveScale}pt solid ${accentRuleColor}`,
+              borderLeft: isMinimal
+                ? `${2.8 * effectiveScale}pt solid ${accentRuleColor}`
+                : `${0.6 * effectiveScale}pt solid ${subtleRuleColor}`,
+              borderRight: isMinimal
+                ? `${0.5 * effectiveScale}pt solid ${subtleRuleColor}`
+                : `${0.6 * effectiveScale}pt solid ${subtleRuleColor}`,
+              borderRadius: isMinimal ? `${2 * effectiveScale}px` : `${3 * effectiveScale}px`,
+              padding: isMinimal
+                ? `${mm(3.4)} ${mm(5)} ${mm(3.4)} ${mm(5.4)}`
+                : `${mm(4.2)} ${mm(7.2)}`,
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+            }}
+          >
+            {hoverStyleBar}
+
+            {/* Subtle inner decorative frame for classic/script styles */}
+            {!isMinimal && (
+              <>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: `${-2 * effectiveScale}px`,
+                    left: mm(2.6),
+                    fontFamily: `'Cormorant Garamond', Georgia, serif`,
+                    fontStyle: 'italic',
+                    fontWeight: 700,
+                    fontSize: pt(typo.bodyPt * 3.1),
+                    lineHeight: 1,
+                    color: accentRuleColor,
+                    opacity: isBwPhotocopy ? 0.16 : 0.14,
+                    pointerEvents: 'none',
+                    userSelect: 'none',
+                  }}
+                >
+                  “
+                </span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    bottom: `${-11 * effectiveScale}px`,
+                    right: mm(2.8),
+                    fontFamily: `'Cormorant Garamond', Georgia, serif`,
+                    fontStyle: 'italic',
+                    fontWeight: 700,
+                    fontSize: pt(typo.bodyPt * 3.1),
+                    lineHeight: 1,
+                    color: accentRuleColor,
+                    opacity: isBwPhotocopy ? 0.16 : 0.14,
+                    pointerEvents: 'none',
+                    userSelect: 'none',
+                  }}
+                >
+                  ”
+                </span>
+              </>
+            )}
+
+            {/* Multi-line stylized italic lines */}
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 1,
+                fontFamily: quoteFontFamily,
+                fontStyle: isScript ? 'normal' : 'italic',
+                fontWeight: isScript ? 600 : isMinimal ? 500 : 600,
+                fontSize: pt(quoteFontSizePt),
+                lineHeight: isScript ? 1.56 : 1.62,
+                letterSpacing: isScript ? '0.015em' : '0.01em',
+                color: bodyInkColor,
+                textAlign: resolvedAlign,
+              }}
+            >
+              {qBlock.lines.map((line, lIdx) =>
+                /^-{3,}$/.test(line.trim()) ? (
+                  <div
+                    key={lIdx}
+                    style={{
+                      width: mm(14),
+                      height: `${0.7 * effectiveScale}pt`,
+                      backgroundColor: accentRuleColor,
+                      opacity: 0.35,
+                      margin:
+                        resolvedAlign === 'center'
+                          ? `${mm(2)} auto`
+                          : resolvedAlign === 'right'
+                          ? `${mm(2)} 0 ${mm(2)} auto`
+                          : `${mm(2)} 0`,
+                    }}
+                  />
+                ) : (
+                  <div
+                    key={lIdx}
+                    style={{
+                      marginBottom:
+                        lIdx < qBlock.lines.length - 1 ? mm(0.95) : 0,
+                    }}
+                  >
+                    {renderText(line, inkColor, true)}
+                  </div>
+                )
+              )}
+            </div>
+
+            {/* Optional Attribution / Source line */}
+            {qBlock.attribution && (
+              <figcaption
+                style={{
+                  position: 'relative',
+                  zIndex: 1,
+                  marginTop: mm(2.4),
+                  paddingTop: mm(1.6),
+                  borderTop: isMinimal
+                    ? 'none'
+                    : `${0.5 * effectiveScale}pt solid ${subtleRuleColor}`,
+                  fontFamily: pairing.labelSansCss,
+                  fontStyle: 'italic',
+                  fontWeight: 600,
+                  fontSize: pt(Math.max(8, typo.metaPt)),
+                  letterSpacing: '0.03em',
+                  color: isBwPhotocopy ? '#222222' : inkColor,
+                  opacity: isBwPhotocopy ? 1 : 0.86,
+                  textAlign: resolvedAlign === 'left' ? 'left' : 'right',
+                }}
+              >
+                — {renderText(qBlock.attribution, inkColor, true)}
+              </figcaption>
+            )}
+          </figure>
+        );
+      }
+
       case 'formula': {
         const key = frag.block.id;
         if (editing?.key === key) {

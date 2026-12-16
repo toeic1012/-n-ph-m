@@ -244,6 +244,7 @@ export type BlockType =
   | 'part7-questions'
   | 'part7-end'
   | 'footnote-words'
+  | 'quote'
   | 'pagebreak';
 
 export interface BaseBlock {
@@ -292,6 +293,16 @@ export interface CalloutBlock extends BaseBlock {
   customKind?: boolean;
   semanticTone?: 'primary' | 'warning';
   title: string;
+  lines: string[];
+}
+
+export type QuoteStyle = 'classic' | 'script' | 'minimal';
+
+export interface QuoteBlock extends BaseBlock {
+  type: 'quote';
+  tagLabel: string; // e.g. 'Châm ngôn', 'Ca dao', 'Tục ngữ', 'Trích dẫn'
+  attribution?: string; // e.g. 'Ca dao Việt Nam', 'Tục ngữ Việt Nam', author name
+  styleVariant: QuoteStyle;
   lines: string[];
 }
 
@@ -510,6 +521,7 @@ export type ManuscriptBlock =
   | Part7QuestionsBlock
   | Part7EndBlock
   | FootnoteWordsBlock
+  | QuoteBlock
   | PageBreakBlock;
 
 export interface ParsedManuscript {
@@ -521,6 +533,7 @@ export interface ParsedManuscript {
     headings: number;
     paragraphs: number;
     callouts: number;
+    quotes: number;
     formulas: number;
     examples: number;
     figures: number;
@@ -642,6 +655,10 @@ export type RenderedFragment =
   | {
       kind: 'footnote-words';
       block: FootnoteWordsBlock;
+    }
+  | {
+      kind: 'quote';
+      block: QuoteBlock;
     }
   | {
       kind: 'pagebreak-marker';

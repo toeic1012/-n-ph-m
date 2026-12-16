@@ -59,6 +59,10 @@ const SNIPPETS: { label: string; text: string }[] = [
     text: '\n\n[Khung lý thuyết: Tên khái niệm trọng tâm]\nNội dung tóm tắt định nghĩa hoặc nguyên lý cốt lõi cần bảo toàn nguyên khối trên cùng một trang.\n',
   },
   {
+    label: '+ Ca dao / Châm ngôn',
+    text: '\n\n[Châm ngôn: Tục ngữ Việt Nam]\nCó công mài sắt, có ngày nên kim.\nHọc, học nữa, học mãi.\nĐi một ngày đàng, học một sàng khôn.\n',
+  },
+  {
     label: '+ Công thức',
     text: '\n\n[Công thức: Tên công thức | (1.2)]\nY = β₀ + β₁X₁ + ε\n',
   },

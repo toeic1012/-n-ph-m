@@ -2515,6 +2515,129 @@ figure {
   color: ${accentCol};
 }
 
+.quote-box {
+  position: relative;
+  margin: 11pt 0;
+  background-color: ${boxBgCol};
+  border-top: 1.25pt solid ${primaryCol};
+  border-bottom: 1.25pt solid ${primaryCol};
+  border-left: 0.6pt solid ${borderCol};
+  border-right: 0.6pt solid ${borderCol};
+  border-radius: 3px;
+  padding: 12pt 20pt;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.quote-box--minimal {
+  border-top: 0.5pt solid ${borderCol};
+  border-bottom: 0.5pt solid ${borderCol};
+  border-left: 2.8pt solid ${primaryCol};
+  border-right: 0.5pt solid ${borderCol};
+  border-radius: 2px;
+  padding: 10pt 15pt 10pt 16pt;
+}
+
+.quote-box:not(.quote-box--minimal)::before {
+  content: "“";
+  position: absolute;
+  top: -2pt;
+  left: 7pt;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: ${Math.round(typo.bodyPt * 3.1)}pt;
+  line-height: 1;
+  color: ${primaryCol};
+  opacity: 0.14;
+}
+
+.quote-box:not(.quote-box--minimal)::after {
+  content: "”";
+  position: absolute;
+  bottom: -10pt;
+  right: 8pt;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: ${Math.round(typo.bodyPt * 3.1)}pt;
+  line-height: 1;
+  color: ${primaryCol};
+  opacity: 0.14;
+}
+
+.quote-lines {
+  position: relative;
+  z-index: 1;
+  font-family: 'Cormorant Garamond', 'Playfair Display', 'Lora', Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  font-size: ${(typo.bodyPt * 1.22).toFixed(2)}pt;
+  line-height: 1.62;
+  letter-spacing: 0.01em;
+  color: ${textCol};
+  text-align: center;
+}
+
+.quote-box--script .quote-lines {
+  font-family: 'Dancing Script', 'Cormorant Garamond', Georgia, cursive;
+  font-style: normal;
+  font-weight: 600;
+  font-size: ${(typo.bodyPt * 1.32).toFixed(2)}pt;
+  line-height: 1.56;
+  letter-spacing: 0.015em;
+}
+
+.quote-box--minimal .quote-lines {
+  font-family: 'Playfair Display', 'Lora', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: ${(typo.bodyPt * 1.08).toFixed(2)}pt;
+  text-align: left;
+}
+
+.quote-line {
+  margin-bottom: 2.8pt;
+}
+
+.quote-line:last-child {
+  margin-bottom: 0;
+}
+
+.quote-sep {
+  width: 38pt;
+  height: 0.7pt;
+  background-color: ${primaryCol};
+  opacity: 0.35;
+  margin: 5.5pt auto;
+}
+
+.quote-box--minimal .quote-sep {
+  margin: 5.5pt 0;
+}
+
+.quote-attr {
+  position: relative;
+  z-index: 1;
+  margin-top: 7pt;
+  padding-top: 4.5pt;
+  border-top: 0.5pt solid ${borderCol};
+  font-family: ${pairing.labelSansCss};
+  font-style: italic;
+  font-weight: 600;
+  font-size: ${Math.max(8, typo.metaPt)}pt;
+  letter-spacing: 0.03em;
+  color: ${primaryCol};
+  opacity: 0.86;
+  text-align: right;
+}
+
+.quote-box--minimal .quote-attr {
+  border-top: none;
+  padding-top: 2pt;
+}
+
 .formula-block {
   background-color: ${boxBgCol};
   border: 0.6pt solid ${borderCol};
@@ -3211,6 +3334,29 @@ ${getTemplateHtmlCss()}`;
     ${calloutHeading ? `<div class="callout-title">${escapeHtml(calloutHeading)}</div>\n    ` : ''}${block.lines.map((l) => `<div>${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`).join('\n    ')}
   </aside>`;
       }
+      case 'quote': {
+        const variantCls =
+          block.styleVariant === 'script'
+            ? ' quote-box--script'
+            : block.styleVariant === 'minimal'
+            ? ' quote-box--minimal'
+            : ' quote-box--classic';
+        const linesHtml = block.lines
+          .map((l) =>
+            /^-{3,}$/.test(l.trim())
+              ? `<div class="quote-sep"></div>`
+              : `<div class="quote-line">${renderHtmlInline(l, ipaEnabled, monoCss)}</div>`
+          )
+          .join('\n      ');
+        const attrHtml = block.attribution
+          ? `\n    <figcaption class="quote-attr">— ${renderHtmlInline(block.attribution, ipaEnabled, monoCss)}</figcaption>`
+          : '';
+        return `  <figure class="quote-box${variantCls}">
+    <div class="quote-lines"${alignStyle(block.align)}>
+      ${linesHtml}
+    </div>${attrHtml}
+  </figure>`;
+      }
       case 'formula':
         return `  <div class="formula-block">
     <div class="formula-expr"${alignStyle(block.align)}>${escapeHtml(block.expression)}</div>
@@ -3809,7 +3955,7 @@ ${cells.join('\n')}
   <title>${escapeHtml(config.bookTitle)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Cormorant+Garamond:wght@600;700&family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Itim&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Mali:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Montserrat:wght@600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700&family=Patrick+Hand&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Itim&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Mali:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Montserrat:wght@600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <style>
 ${css}
   </style>
@@ -4175,6 +4321,24 @@ ${openingTex}
             : block.kind || block.title;
         body.push(`\\begin{tcolorbox}[arc=0pt,breakable=${breakable},colback=${bg},colframe=${colTitle},leftrule=2.5pt,toprule=0.6pt,rightrule=0.6pt,bottomrule=0.6pt,coltitle=white,colbacktitle=${colTitle}${calloutHeading ? `,title={${escapeLatex(calloutHeading)}}` : ''}]
 ${cAlign}${block.lines.map((l) => renderLatexInline(l, ipaEnabled)).join('\\\\\n')}
+\\end{tcolorbox}`);
+        break;
+      }
+      case 'quote': {
+        const qAlign =
+          block.align === 'left' || block.styleVariant === 'minimal'
+            ? ''
+            : block.align === 'right'
+            ? '\\raggedleft\n'
+            : '\\centering\n';
+        const qLines = block.lines
+          .map((l) => (/^-{3,}$/.test(l.trim()) ? '\\vspace{4pt}' : renderLatexInline(l, ipaEnabled)))
+          .join('\\\\\n');
+        const qAttr = block.attribution
+          ? `\n\\par\\vspace{4pt}\\raggedleft\\small\\textit{— ${renderLatexInline(block.attribution, ipaEnabled)}}`
+          : '';
+        body.push(`\\begin{tcolorbox}[arc=2pt,colback=BoxBg,colframe=NavyMain,toprule=1.2pt,bottomrule=1.2pt,leftrule=0.5pt,rightrule=0.5pt]
+${qAlign}{\\itshape\\large ${qLines}}${qAttr}
 \\end{tcolorbox}`);
         break;
       }
@@ -4671,6 +4835,16 @@ export function generateStyledMarkdownExport(
         out.push('[KEEP-TOGETHER-END]');
         break;
       }
+      case 'quote':
+        out.push('[KEEP-TOGETHER-START]');
+        for (const l of block.lines) {
+          out.push(`[QUOTE-LINE] ${l}`);
+        }
+        if (block.attribution) {
+          out.push(`[QUOTE-ATTR] — ${block.attribution}`);
+        }
+        out.push('[KEEP-TOGETHER-END]');
+        break;
       case 'formula':
         out.push('[KEEP-TOGETHER-START]');
         out.push(

@@ -26,6 +26,7 @@ import {
   Part7HeaderBlock,
   Part7PassageBlock,
   Part7QuestionsBlock,
+  QuoteBlock,
   SummaryBlock,
   TableBlock,
   TableLayoutOverride,
@@ -223,6 +224,26 @@ function estimateBlockBaseHeight(
         totalLines += wrapTextToLines(l, innerWidth, scale.boxPt).length;
       }
       return (isThComicGreen ? 7.5 : 15) + totalLines * boxLineMm;
+    }
+    case 'quote': {
+      const innerWidth = Math.max(36, contentWidthMm - 18);
+      const quotePt =
+        block.styleVariant === 'script'
+          ? config.fontSizePt * 1.25
+          : block.styleVariant === 'minimal'
+          ? config.fontSizePt * 1.06
+          : config.fontSizePt * 1.15;
+      const quoteLineMm = quotePt * 1.62 * PT_TO_MM;
+      let totalLines = 0;
+      for (const l of block.lines) {
+        if (/^-{3,}$/.test(l.trim())) {
+          totalLines += 0.5;
+        } else {
+          totalLines += wrapTextToLines(l, innerWidth, quotePt).length;
+        }
+      }
+      const attrH = block.attribution ? 6.5 : 0;
+      return 14 + Math.max(1, totalLines) * quoteLineMm + attrH;
     }
     case 'formula': {
       return (isThComicGreen ? 10.5 : 15) + (block.caption ? 4 : 0);
@@ -1260,6 +1281,9 @@ export function paginateManuscript(
     switch (block.type) {
       case 'callout':
         page.fragments.push({ kind: 'callout', block: block as CalloutBlock });
+        break;
+      case 'quote':
+        page.fragments.push({ kind: 'quote', block: block as QuoteBlock });
         break;
       case 'formula':
         page.fragments.push({ kind: 'formula', block: block as FormulaBlock });

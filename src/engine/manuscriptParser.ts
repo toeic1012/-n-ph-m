@@ -29,6 +29,8 @@ import {
   Part7QuestionsBlock,
   Part7TableCell,
   Part7TableData,
+  QuoteBlock,
+  QuoteStyle,
   SummaryBlock,
   TableBlock,
   TextAlignment,
@@ -160,6 +162,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
     headings: 0,
     paragraphs: 0,
     callouts: 0,
+    quotes: 0,
     formulas: 0,
     examples: 0,
     figures: 0,
@@ -516,7 +519,7 @@ export function parseManuscript(rawText: string): ParsedManuscript {
   const isSpecialBracketTag = (line: string): boolean => {
     const t = line.trim();
     return (
-      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Công thức|Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:|\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
+      /^\[(Tóm tắt|Nhãn|Hộp!?|Khung lý thuyết|Ghi chú|Lưu ý|Định nghĩa|Lỗi sai thường gặp|Cảnh báo|Bẫy đề|Mẹo làm nhanh|Ca\s*dao|Tục\s*ngữ|Tuc\s*ngu|Châm\s*ngôn|Cham\s*ngon|Danh\s*ngôn|Danh\s*ngon|Trích\s*dẫn|Trich\s*dan|Quote|Công thức|Từ\s*vựng\s*cuối\s*trang|Tu\s*vung\s*cuoi\s*trang|Words|Câu hỏi\s*Part\s*[67]|Cau\s*hoi\s*Part\s*[67]|Đoạn\s*Part\s*[67]|Doan\s*Part\s*[67]|Cụm\s*Part\s*7|Cum\s*Part\s*7|Kết\s*thúc\s*Part\s*7|Ket\s*thuc\s*Part\s*7|Kết\s*thúc\s*đề|Ket\s*thuc\s*de|Văn\s*bản|Van\s*ban|Part\s*[67]|Câu hỏi|Mục|Song ngữ|Parallel|Ngắt trang|Xuống trang|Page\s*break|Canh trái|Căn trái|Canh giữa|Căn giữa|Canh phải|Căn phải|Canh đều|Căn đều|left|center|right|justify)(\s*[:|\]])|^\[(?:Ví dụ|Hình|Bảng)(?:\s+[^:\]]+)?\s*[:\]]/i.test(
         t
       ) || /^={3,}\s*$/.test(t)
     );
@@ -2079,6 +2082,72 @@ export function parseManuscript(rawText: string): ParsedManuscript {
       };
       blocks.push(block);
       counts.callouts++;
+      lastWasHeading = false;
+      continue;
+    }
+
+    // 4b. Stylized Italic Quote / Proverb / Folk Verse Box:
+    // [Ca dao], [Tục ngữ: Tục ngữ Việt Nam], [Châm ngôn: Khổng Tử | thư pháp], [Danh ngôn], [Trích dẫn], [Quote]
+    const quoteMatch = trimmed.match(
+      /^\[(Ca\s*dao|Tục\s*ngữ|Tuc\s*ngu|Châm\s*ngôn|Cham\s*ngon|Danh\s*ngôn|Danh\s*ngon|Trích\s*dẫn|Trich\s*dan|Quote)(?:\s*[:|]\s*(.*))?\]$/i
+    );
+    if (quoteMatch) {
+      const rawTag = quoteMatch[1].trim();
+      const rawMeta = (quoteMatch[2] || '').trim();
+      let styleVariant: QuoteStyle = 'classic';
+      const attrParts: string[] = [];
+
+      if (rawMeta) {
+        for (const seg of rawMeta.split('|').map((s) => s.trim()).filter(Boolean)) {
+          if (/^(?:thư\s*pháp|thu\s*phap|script|viết\s*tay|viet\s*tay)$/i.test(seg)) {
+            styleVariant = 'script';
+          } else if (/^(?:tối\s*giản|toi\s*gian|minimal|thanh\s*lịch|thanh\s*lich)$/i.test(seg)) {
+            styleVariant = 'minimal';
+          } else if (/^(?:cổ\s*điển|co\s*dien|classic|sách|sach)$/i.test(seg)) {
+            styleVariant = 'classic';
+          } else {
+            attrParts.push(seg);
+          }
+        }
+      }
+
+      let attribution = attrParts.length > 0 ? attrParts.join(' — ') : undefined;
+      i++;
+      const quoteLines: string[] = [];
+      while (
+        i < n &&
+        !isBlank(rawLines[i]) &&
+        !isSpecialBracketTag(rawLines[i]) &&
+        (quoteLines.length === 0 || !isChapterLine(rawLines[i], i))
+      ) {
+        quoteLines.push(rawLines[i].trim());
+        i++;
+      }
+
+      // Allow trailing attribution line starting with — or -- (e.g. "— Ca dao Việt Nam")
+      if (!attribution && quoteLines.length >= 2) {
+        const lastLine = quoteLines[quoteLines.length - 1];
+        const attrLineM = lastLine.match(/^(?:—|–|--)\s*(.+)$/);
+        if (attrLineM && attrLineM[1].trim()) {
+          attribution = attrLineM[1].trim();
+          quoteLines.pop();
+        }
+      }
+
+      const block: QuoteBlock = {
+        id: createId('quote', ++blockSeq),
+        type: 'quote',
+        chapterIndex: currentChapter,
+        tagLabel: rawTag,
+        ...(attribution ? { attribution } : {}),
+        styleVariant,
+        lines: quoteLines,
+        lineStart: blockStart,
+        lineEnd: Math.max(blockStart, i - 1),
+        ...(blockAlign ? { align: blockAlign } : {}),
+      };
+      blocks.push(block);
+      counts.quotes++;
       lastWasHeading = false;
       continue;
     }
