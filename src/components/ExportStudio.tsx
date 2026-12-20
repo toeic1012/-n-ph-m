@@ -6,20 +6,29 @@ import {
   Copy,
   Download,
   FileText,
+  Filter,
   Printer,
 } from 'lucide-react';
 import { inspectDocxBuildSummary } from '../engine/docxExporter';
 import {
+  formatPageSelectionLabel,
   generateHtmlCssExport,
   generateInputGuideFile,
   generateLatexExport,
   generateStyledMarkdownExport,
+  parsePageSelectionSpec,
 } from '../engine/exporters';
-import { BookConfig, ExportFormat, ParsedManuscript } from '../types/typesetting';
+import {
+  BookConfig,
+  ExportFormat,
+  PaginationResult,
+  ParsedManuscript,
+} from '../types/typesetting';
 
 interface ExportStudioProps {
   manuscript: string;
   parsed: ParsedManuscript;
+  pagination: PaginationResult;
   config: BookConfig;
   onChangeFormat: (fmt: ExportFormat) => void;
   onPrintPdf: () => void;
@@ -43,7 +52,7 @@ const FORMAT_TABS: { id: StudioView; ext: string; mime: string; note: string }[]
     id: 'HTML+CSS in PDF',
     ext: 'html',
     mime: 'text/html;charset=utf-8',
-    note: 'Tệp HTML độc lập kèm trang bìa, khối mở đầu, @page chuẩn kích thước, orphans/widows: 3, .chapter-start, thead lặp tiêu đề, print-color-adjust: exact và nút In / Lưu PDF ẩn khi in.',
+    note: 'Tệp HTML độc lập hỗ trợ chọn xuất toàn bộ hoặc chỉ những trang cần xuất (VD: 2-4 hoặc 1, 3, 6), giữ nguyên @page chuẩn kích thước, thead lặp tiêu đề, print-color-adjust: exact và nút In / Lưu PDF.',
   },
   {
     id: 'LaTeX',
@@ -78,6 +87,7 @@ const DOCX_SPEC_RULES = [
 export const ExportStudio: React.FC<ExportStudioProps> = ({
   manuscript,
   parsed,
+  pagination,
   config,
   onChangeFormat,
   onPrintPdf,
@@ -89,10 +99,25 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showGuideTab, setShowGuideTab] = useState(false);
+  const [htmlPageMode, setHtmlPageMode] = useState<'all' | 'custom'>('all');
+  const [htmlPageSpec, setHtmlPageSpec] = useState<string>('');
 
   const activeView: StudioView = showGuideTab ? 'Hướng dẫn nhập liệu' : config.exportFormat;
   const activeMeta = FORMAT_TABS.find((t) => t.id === activeView) || FORMAT_TABS[0];
   const isWordView = activeView === 'Word (.docx)';
+  const isHtmlView = activeView === 'HTML+CSS in PDF';
+  const totalPages = pagination.pages.length;
+
+  const selectedHtmlPages = useMemo(() => {
+    if (htmlPageMode !== 'custom') return [];
+    return parsePageSelectionSpec(htmlPageSpec, totalPages);
+  }, [htmlPageMode, htmlPageSpec, totalPages]);
+
+  const isPartialHtmlActive =
+    isHtmlView &&
+    htmlPageMode === 'custom' &&
+    selectedHtmlPages.length > 0 &&
+    selectedHtmlPages.length < totalPages;
 
   const docxSummary = useMemo(
     () => inspectDocxBuildSummary(manuscript, config),
@@ -107,13 +132,43 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
       case 'Word (.docx)':
         return '';
       case 'HTML+CSS in PDF':
-        return generateHtmlCssExport(parsed, config);
+        return generateHtmlCssExport(
+          parsed,
+          config,
+          htmlPageMode === 'custom' && selectedHtmlPages.length > 0
+            ? { pagination, selectedPages: selectedHtmlPages }
+            : undefined
+        );
       case 'LaTeX':
         return generateLatexExport(parsed, config);
       case 'Markdown / Word & InDesign':
         return generateStyledMarkdownExport(parsed, config);
     }
-  }, [parsed, config, showGuideTab]);
+  }, [parsed, pagination, config, showGuideTab, htmlPageMode, selectedHtmlPages]);
+
+  const toggleHtmlPage = (pageNum: number) => {
+    const baseSet = new Set(
+      htmlPageMode === 'custom'
+        ? selectedHtmlPages
+        : pagination.pages.map((p) => p.pageNumber)
+    );
+    if (baseSet.has(pageNum)) {
+      baseSet.delete(pageNum);
+    } else {
+      baseSet.add(pageNum);
+    }
+    const nextSorted = Array.from(baseSet).sort((a, b) => a - b);
+    setHtmlPageMode('custom');
+    setHtmlPageSpec(formatPageSelectionLabel(nextSorted).replace(/–/g, '-'));
+  };
+
+  const selectNonCoverPages = () => {
+    const contentPages = pagination.pages
+      .filter((p) => p.kind !== 'cover')
+      .map((p) => p.pageNumber);
+    setHtmlPageMode('custom');
+    setHtmlPageSpec(formatPageSelectionLabel(contentPages).replace(/–/g, '-'));
+  };
 
   const handleCopy = async () => {
     if (isWordView) return;
@@ -157,7 +212,12 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
-    const filename = `${slug || 'an-ban'}.${activeMeta.ext}`;
+    const pageSuffix = isPartialHtmlActive
+      ? `-trang-${formatPageSelectionLabel(selectedHtmlPages)
+          .replace(/–/g, '-')
+          .replace(/,\s*/g, '_')}`
+      : '';
+    const filename = `${slug || 'an-ban'}${pageSuffix}.${activeMeta.ext}`;
     triggerDownload(generatedCode, filename, activeMeta.mime);
   };
 
@@ -168,6 +228,8 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
       'text/markdown;charset=utf-8'
     );
   };
+
+  const hasCoverPage = pagination.pages.some((p) => p.kind === 'cover');
 
   return (
     <div className="flex-1 flex flex-col min-w-0 bg-zinc-50 h-full overflow-hidden no-print">
@@ -249,7 +311,9 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-900 bg-zinc-100 hover:bg-zinc-200 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Tải .{activeMeta.ext}
+              {isPartialHtmlActive
+                ? `Tải .html (${selectedHtmlPages.length} trang)`
+                : `Tải .${activeMeta.ext}`}
             </button>
           )}
 
@@ -286,6 +350,127 @@ export const ExportStudio: React.FC<ExportStudioProps> = ({
           </span>
         )}
       </div>
+
+      {/* Selective HTML Page Range Picker (Visible on HTML+CSS in PDF tab) */}
+      {isHtmlView && totalPages > 0 && (
+        <div className="bg-white border-b border-zinc-200 px-6 py-3 space-y-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A5F]">
+                <Filter className="w-3.5 h-3.5 text-[#0F766E]" />
+                Phạm vi trang xuất HTML:
+              </span>
+
+              <div className="inline-flex items-center p-0.5 bg-zinc-100 rounded-md border border-zinc-200">
+                <button
+                  type="button"
+                  onClick={() => setHtmlPageMode('all')}
+                  className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                    htmlPageMode === 'all'
+                      ? 'bg-white text-zinc-900 shadow-sm'
+                      : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Tất cả ({totalPages} trang)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHtmlPageMode('custom');
+                    if (!htmlPageSpec.trim()) {
+                      setHtmlPageSpec(totalPages > 1 ? '1-2' : '1');
+                    }
+                  }}
+                  className={`px-2.5 py-1 text-xs font-medium rounded transition-colors cursor-pointer ${
+                    htmlPageMode === 'custom'
+                      ? 'bg-white text-zinc-900 shadow-sm'
+                      : 'text-zinc-600 hover:text-zinc-900'
+                  }`}
+                >
+                  Chọn trang cụ thể
+                </button>
+              </div>
+
+              {htmlPageMode === 'custom' && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    value={htmlPageSpec}
+                    onChange={(e) => setHtmlPageSpec(e.target.value)}
+                    placeholder="VD: 2-4 hoặc 1, 3, 6-8"
+                    className="w-48 px-2.5 py-1 text-xs font-mono text-zinc-900 bg-white border border-zinc-300 rounded-md focus:outline-none focus:border-[#1E3A5F]"
+                  />
+                  {hasCoverPage && totalPages > 1 && (
+                    <button
+                      type="button"
+                      onClick={selectNonCoverPages}
+                      className="px-2 py-1 text-[11px] font-medium text-zinc-700 bg-zinc-100 hover:bg-zinc-200 rounded transition-colors cursor-pointer"
+                    >
+                      Bỏ trang bìa
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setHtmlPageSpec('')}
+                    className="px-2 py-1 text-[11px] font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded transition-colors cursor-pointer"
+                  >
+                    Xóa chọn
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="text-xs font-mono tabular-nums text-zinc-600">
+              {htmlPageMode === 'all' ? (
+                <span>Đang xuất toàn bộ {totalPages} trang</span>
+              ) : selectedHtmlPages.length > 0 ? (
+                <span className="text-[#0F766E] font-semibold">
+                  Đã chọn {selectedHtmlPages.length}/{totalPages} trang:{' '}
+                  {formatPageSelectionLabel(selectedHtmlPages)}
+                </span>
+              ) : (
+                <span className="text-amber-700">
+                  Nhập số trang (VD: 2-3) hoặc bấm số trang bên dưới (mặc định xuất hết)
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Clickable Quick Page Selector Row */}
+          {htmlPageMode === 'custom' && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+              {pagination.pages.map((p) => {
+                const isSelected = selectedHtmlPages.includes(p.pageNumber);
+                const label =
+                  p.kind === 'cover'
+                    ? `Bìa (${p.pageNumber})`
+                    : p.kind === 'blank-verso'
+                    ? `Trống (${p.pageNumber})`
+                    : `Tr. ${p.pageNumber}`;
+                return (
+                  <button
+                    key={p.pageNumber}
+                    type="button"
+                    onClick={() => toggleHtmlPage(p.pageNumber)}
+                    title={
+                      p.chapterTitle
+                        ? `Trang ${p.pageNumber} — ${p.chapterTitle}`
+                        : `Trang ${p.pageNumber}`
+                    }
+                    className={`px-2 py-0.5 text-[11px] font-mono tabular-nums rounded border transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#1E3A5F] text-white border-[#1E3A5F] font-semibold'
+                        : 'bg-white text-zinc-600 border-zinc-200 hover:border-zinc-400 hover:text-zinc-900'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Content Area */}
       {isWordView ? (

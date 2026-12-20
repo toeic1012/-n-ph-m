@@ -6,10 +6,75 @@ import {
   resolveEffectiveColors,
   resolveEffectiveFontPairing,
 } from '../data/presets';
-import { BookConfig, ParsedManuscript, TextAlignment } from '../types/typesetting';
+import {
+  BookConfig,
+  PaginatedPage,
+  PaginationResult,
+  ParsedManuscript,
+  RenderedFragment,
+  TextAlignment,
+} from '../types/typesetting';
 import { parseInlineRuns } from './inlineFormatting';
 import { consolidateFootnoteWordsByPageBreak } from './manuscriptParser';
 import { computeSmartTableSizing } from './tableSizing';
+
+export interface HtmlExportOptions {
+  pagination?: PaginationResult;
+  selectedPages?: number[];
+}
+
+/**
+ * Parses human-friendly page range strings like "1, 3-5, 8" into sorted unique 1-based page numbers.
+ */
+export function parsePageSelectionSpec(spec: string, maxPages: number): number[] {
+  if (!spec.trim() || maxPages <= 0) return [];
+  const chosen = new Set<number>();
+  const tokens = spec
+    .replace(/[–—]/g, '-')
+    .split(/[,;|\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  for (const tok of tokens) {
+    const rangeMatch = tok.match(/^(\d+)-(\d+)$/);
+    if (rangeMatch) {
+      const a = Math.max(1, Math.min(maxPages, parseInt(rangeMatch[1], 10)));
+      const b = Math.max(1, Math.min(maxPages, parseInt(rangeMatch[2], 10)));
+      const start = Math.min(a, b);
+      const end = Math.max(a, b);
+      for (let p = start; p <= end; p++) chosen.add(p);
+      continue;
+    }
+    const singleMatch = tok.match(/^(\d+)$/);
+    if (singleMatch) {
+      const p = parseInt(singleMatch[1], 10);
+      if (p >= 1 && p <= maxPages) chosen.add(p);
+    }
+  }
+  return Array.from(chosen).sort((a, b) => a - b);
+}
+
+/**
+ * Formats a sorted array of page numbers like [1, 2, 3, 5, 7, 8] into "1–3, 5, 7–8".
+ */
+export function formatPageSelectionLabel(pages: number[]): string {
+  if (pages.length === 0) return '';
+  const sorted = Array.from(new Set(pages)).sort((a, b) => a - b);
+  const ranges: string[] = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === prev + 1) {
+      prev = sorted[i];
+    } else {
+      ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+      start = sorted[i];
+      prev = sorted[i];
+    }
+  }
+  ranges.push(start === prev ? `${start}` : `${start}–${prev}`);
+  return ranges.join(', ');
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -110,7 +175,8 @@ function renderLatexInline(str: string, ipaEnabled = true): string {
 
 export function generateHtmlCssExport(
   parsed: ParsedManuscript,
-  config: BookConfig
+  config: BookConfig,
+  options?: HtmlExportOptions
 ): string {
   const dim = PAPER_DIMENSIONS[config.paperSize];
   const isDuplex = config.printMode === 'In 2 mặt đóng gáy';
@@ -3156,9 +3222,31 @@ th {
 }
 ${getTemplateHtmlCss()}`;
 
+  const totalPaginatedPages = options?.pagination?.pages.length ?? 0;
+  const selectedPageNums =
+    options?.pagination && options.selectedPages && options.selectedPages.length > 0
+      ? Array.from(
+          new Set(
+            options.selectedPages.filter(
+              (n) => Number.isInteger(n) && n >= 1 && n <= totalPaginatedPages
+            )
+          )
+        ).sort((a, b) => a - b)
+      : null;
+  const isPartialPageExport = Boolean(
+    selectedPageNums &&
+      options?.pagination &&
+      selectedPageNums.length > 0 &&
+      selectedPageNums.length < totalPaginatedPages
+  );
+  const selectedPaginatedPages: PaginatedPage[] =
+    isPartialPageExport && options?.pagination && selectedPageNums
+      ? options.pagination.pages.filter((p) => selectedPageNums.includes(p.pageNumber))
+      : [];
+
   const bodyParts: string[] = [];
 
-  if (config.showCoverPage) {
+  const buildCoverSectionHtml = (): string => {
     const showSocial = config.coverSocialVisible !== false;
     const fbVal = config.coverFacebook ?? '';
     const ttVal = config.coverTiktok ?? '';
@@ -3182,7 +3270,7 @@ ${getTemplateHtmlCss()}`;
       </div>`
       : '';
 
-    bodyParts.push(`  <section class="book-cover">
+    return `  <section class="book-cover">
     <div>
       ${showLogoCover ? `<img class="book-cover-logo" src="${escapeHtml(logoSrc)}" alt="Logo" />` : ''}
       <div class="book-cover-series">${escapeHtml(config.formatLabels?.coverPubType ?? config.publicationType)}${(config.formatLabels?.coverPubType ?? config.publicationType) && config.seriesTitle ? ' · ' : ''}${escapeHtml(config.seriesTitle)}</div>
@@ -3198,10 +3286,10 @@ ${getTemplateHtmlCss()}`;
       </div>
       ${qrHtml}
     </div>
-  </section>`);
-  }
+  </section>`;
+  };
 
-  bodyParts.push(`  <div class="running-header">
+  const buildRunningHeaderHtml = (): string => `  <div class="running-header">
     <div class="rh-left">
       <span class="rh-series">${escapeHtml(config.seriesTitle)}</span>
       <span class="rh-subline">${escapeHtml(config.seriesSubline)}</span>
@@ -3211,17 +3299,25 @@ ${getTemplateHtmlCss()}`;
         ? `<img class="rh-logo" src="${escapeHtml(logoSrc)}" alt="Logo" />`
         : ''
     }${config.brandName ? `<span>${escapeHtml(config.brandName)}</span>` : ''}</div>
-  </div>`);
+  </div>`;
+
+  const buildOpeningHeaderHtml = (): string => `  <section class="opening-header">
+    <h1 class="opening-title">${escapeHtml(config.bookTitle)}</h1>
+    ${config.author ? `<p class="opening-lecturer">${escapeHtml(config.author)}</p>` : ''}
+    ${config.publishDate ? `<p class="opening-date">${escapeHtml(config.publishDate)}</p>` : ''}
+  </section>`;
 
   const useCenteredChapterHeader =
     config.chapterStyle === 'academic-centered' && parsed.chapters.length > 0;
 
-  if (config.openingStyle === 'academic-header' && !useCenteredChapterHeader) {
-    bodyParts.push(`  <section class="opening-header">
-    <h1 class="opening-title">${escapeHtml(config.bookTitle)}</h1>
-    ${config.author ? `<p class="opening-lecturer">${escapeHtml(config.author)}</p>` : ''}
-    ${config.publishDate ? `<p class="opening-date">${escapeHtml(config.publishDate)}</p>` : ''}
-  </section>`);
+  if (!isPartialPageExport) {
+    if (config.showCoverPage) {
+      bodyParts.push(buildCoverSectionHtml());
+    }
+    bodyParts.push(buildRunningHeaderHtml());
+    if (config.openingStyle === 'academic-header' && !useCenteredChapterHeader) {
+      bodyParts.push(buildOpeningHeaderHtml());
+    }
   }
 
   let firstChapterSeen = false;
@@ -3894,45 +3990,103 @@ ${cells.join('\n')}
     }
   };
 
-  const consolidatedHtmlBlocks = consolidateFootnoteWordsByPageBreak(
-    parsed.blocks,
-    !isManualBreakOnly
-  );
-  if (intlTpl === 'th-comic-green') {
-    const blocks = consolidatedHtmlBlocks;
-    let bi = 0;
-    while (bi < blocks.length) {
-      const b = blocks[bi];
-      if (b.type === 'mcq') {
-        const mcqRun: string[] = [];
-        while (bi < blocks.length && blocks[bi].type === 'mcq') {
-          mcqRun.push(renderBlockToHtml(blocks[bi]));
-          bi++;
-        }
-        if (mcqRun.length >= 2) {
-          bodyParts.push(`  <div class="comic-green-grid-2">\n${mcqRun.join('\n')}\n  </div>`);
-        } else {
-          bodyParts.push(mcqRun[0]);
-        }
-        continue;
-      }
-      const isPairable = (x?: (typeof blocks)[number]) =>
-        x !== undefined && (x.type === 'callout' || x.type === 'example');
-      if (isPairable(b) && isPairable(blocks[bi + 1])) {
-        bodyParts.push(
-          `  <div class="comic-green-grid-2">\n${renderBlockToHtml(b)}\n${renderBlockToHtml(blocks[bi + 1])}\n  </div>`
-        );
-        bi += 2;
-        continue;
-      }
-      const html = renderBlockToHtml(b);
-      if (html) bodyParts.push(html);
-      bi++;
+  const renderFragmentToHtml = (frag: RenderedFragment): string => {
+    switch (frag.kind) {
+      case 'opening-header':
+        return buildOpeningHeaderHtml();
+      case 'paragraph-slice':
+        return renderBlockToHtml({
+          ...frag.block,
+          text: frag.lines.join(' '),
+        });
+      case 'table-slice':
+        return renderBlockToHtml({
+          ...frag.block,
+          rows: frag.rows,
+        });
+      case 'list':
+        return renderBlockToHtml({
+          ...frag.block,
+          items: frag.items ?? frag.block.items,
+          startNumber:
+            frag.block.ordered && frag.startOffset
+              ? (frag.block.startNumber ?? 1) + frag.startOffset
+              : frag.block.startNumber,
+        });
+      case 'pagebreak-marker':
+        return '';
+      default:
+        return renderBlockToHtml(frag.block);
     }
+  };
+
+  if (isPartialPageExport) {
+    const hasNonCoverSelected = selectedPaginatedPages.some((p) => p.kind !== 'cover');
+    let runningHeaderAdded = false;
+
+    selectedPaginatedPages.forEach((page, pIdx) => {
+      if (page.kind === 'cover') {
+        bodyParts.push(buildCoverSectionHtml());
+        return;
+      }
+
+      if (hasNonCoverSelected && !runningHeaderAdded) {
+        bodyParts.push(buildRunningHeaderHtml());
+        runningHeaderAdded = true;
+      } else if (pIdx > 0 && selectedPaginatedPages[pIdx - 1].kind !== 'cover') {
+        bodyParts.push('  <div class="manual-page-break"></div>');
+      }
+
+      if (page.kind === 'blank-verso') {
+        return;
+      }
+
+      for (const frag of page.fragments) {
+        const html = renderFragmentToHtml(frag);
+        if (html) bodyParts.push(html);
+      }
+    });
   } else {
-    for (const block of consolidatedHtmlBlocks) {
-      const html = renderBlockToHtml(block);
-      if (html) bodyParts.push(html);
+    const consolidatedHtmlBlocks = consolidateFootnoteWordsByPageBreak(
+      parsed.blocks,
+      !isManualBreakOnly
+    );
+    if (intlTpl === 'th-comic-green') {
+      const blocks = consolidatedHtmlBlocks;
+      let bi = 0;
+      while (bi < blocks.length) {
+        const b = blocks[bi];
+        if (b.type === 'mcq') {
+          const mcqRun: string[] = [];
+          while (bi < blocks.length && blocks[bi].type === 'mcq') {
+            mcqRun.push(renderBlockToHtml(blocks[bi]));
+            bi++;
+          }
+          if (mcqRun.length >= 2) {
+            bodyParts.push(`  <div class="comic-green-grid-2">\n${mcqRun.join('\n')}\n  </div>`);
+          } else {
+            bodyParts.push(mcqRun[0]);
+          }
+          continue;
+        }
+        const isPairable = (x?: (typeof blocks)[number]) =>
+          x !== undefined && (x.type === 'callout' || x.type === 'example');
+        if (isPairable(b) && isPairable(blocks[bi + 1])) {
+          bodyParts.push(
+            `  <div class="comic-green-grid-2">\n${renderBlockToHtml(b)}\n${renderBlockToHtml(blocks[bi + 1])}\n  </div>`
+          );
+          bi += 2;
+          continue;
+        }
+        const html = renderBlockToHtml(b);
+        if (html) bodyParts.push(html);
+        bi++;
+      }
+    } else {
+      for (const block of consolidatedHtmlBlocks) {
+        const html = renderBlockToHtml(block);
+        if (html) bodyParts.push(html);
+      }
     }
   }
 
@@ -3948,11 +4102,16 @@ ${cells.join('\n')}
   </div>\n`
     : '';
 
+  const pageRangeBadge =
+    isPartialPageExport && selectedPageNums
+      ? ` · Trang xuất: ${formatPageSelectionLabel(selectedPageNums)} (${selectedPageNums.length}/${totalPaginatedPages} trang)`
+      : '';
+
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <title>${escapeHtml(config.bookTitle)}</title>
+  <title>${escapeHtml(config.bookTitle)}${pageRangeBadge ? ` (${escapeHtml(formatPageSelectionLabel(selectedPageNums || []))})` : ''}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700;800&family=Itim&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Mali:wght@400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Montserrat:wght@600;700;800&family=Noto+Sans:ital,wght@0,400;0,600;0,700;1,400&family=Noto+Serif:ital,wght@0,400;0,600;0,700;1,400&family=Nunito:wght@400;500;600;700&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Quicksand:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&family=Tinos:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
@@ -3962,7 +4121,7 @@ ${css}
 </head>
 <body>
 ${watermarkHtml}  <div class="print-toolbar">
-    <div class="print-toolbar-meta">${escapeHtml(config.seriesTitle)} · Khổ ${config.paperSize} · ${escapeHtml(config.printMode)}</div>
+    <div class="print-toolbar-meta">${escapeHtml(config.seriesTitle)} · Khổ ${config.paperSize} · ${escapeHtml(config.printMode)}${escapeHtml(pageRangeBadge)}</div>
     <button type="button" class="print-btn" onclick="window.print()">In / Lưu PDF</button>
   </div>
 

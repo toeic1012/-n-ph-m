@@ -688,6 +688,7 @@ export default function App() {
             <ExportStudio
               manuscript={manuscript}
               parsed={parsed}
+              pagination={pagination}
               config={config}
               onChangeFormat={(fmt) => setConfig((prev) => ({ ...prev, exportFormat: fmt }))}
               onPrintPdf={handlePrintPdf}
