@@ -10,8 +10,13 @@ import {
   ListOrdered,
   SeparatorHorizontal,
   SlidersHorizontal,
+  Sparkles,
   X,
 } from 'lucide-react';
+import {
+  normalizeBilingualCopyPasteText,
+  TOEIC_BILINGUAL_A2B1_SAMPLE,
+} from '../engine/bilingualToeicNormalizer';
 import { generateInputGuideFile } from '../engine/exporters';
 import {
   alignmentToTag,
@@ -81,6 +86,10 @@ const SNIPPETS: { label: string; text: string }[] = [
   {
     label: '+ Song ngữ',
     text: '\n\n[Song ngữ: Hội thoại đối chiếu EN – VI]\nGood morning! How can I help you today? | Chào buổi sáng! Tôi có thể giúp gì cho bạn hôm nay?\nI would like to confirm my reservation. | Tôi muốn xác nhận đặt chỗ của mình.\n',
+  },
+  {
+    label: '+ Song ngữ A2–B1 (Word)',
+    text: `\n\n${TOEIC_BILINGUAL_A2B1_SAMPLE}\n`,
   },
   {
     label: '+ Trắc nghiệm',
@@ -178,6 +187,14 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [showSyntaxPanel, setShowSyntaxPanel] = useState(false);
   const [showPart7Bar, setShowPart7Bar] = useState(false);
+  const [justNormalized, setJustNormalized] = useState(false);
+
+  const handleNormalizeBilingual = () => {
+    const cleaned = normalizeBilingualCopyPasteText(manuscript);
+    onChange(cleaned);
+    setJustNormalized(true);
+    setTimeout(() => setJustNormalized(false), 1600);
+  };
 
   const insertSnippet = (snippet: string) => {
     const el = textareaRef.current;
@@ -462,6 +479,21 @@ export const ManuscriptEditor: React.FC<ManuscriptEditorProps> = ({
             >
               <ListOrdered className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">Đánh số 1·1.1</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleNormalizeBilingual}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                justNormalized
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'text-[#0F766E] bg-teal-50 hover:bg-teal-100'
+              }`}
+              title="Chuẩn hóa lỗi copy-paste song ngữ (tách Tiếng AnhTiếng Việt, xóa ký tự thừa \, tách lượt chat gộp /) — giữ nguyên 100% nội dung"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">
+                {justNormalized ? 'Đã chuẩn hóa' : 'Chuẩn hóa Song ngữ'}
+              </span>
             </button>
             <button
               type="button"

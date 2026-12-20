@@ -15,6 +15,7 @@ import {
   TOEIC_PART6_SAMPLE,
   TOEIC_PART7_SAMPLE,
 } from './data/sampleManuscripts';
+import { generateWordDocxBlob } from './engine/docxExporter';
 import { parseManuscript, replaceManuscriptLines } from './engine/manuscriptParser';
 import { paginateManuscript } from './engine/paginator';
 import { exportBookToPdf, PdfProgress } from './engine/pdfGenerator';
@@ -34,6 +35,8 @@ export default function App() {
   const [pdfExporting, setPdfExporting] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<PdfProgress | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [docxExporting, setDocxExporting] = useState(false);
+  const [docxError, setDocxError] = useState<string | null>(null);
   const printContainerRef = useRef<HTMLDivElement | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -279,6 +282,29 @@ export default function App() {
     }
   };
 
+  const handleExportDocx = async () => {
+    if (docxExporting) return;
+    setDocxError(null);
+    setDocxExporting(true);
+    try {
+      const { blob, filename } = await generateWordDocxBlob(manuscript, parsed, config);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Không thể tạo tệp Word (.docx).';
+      setDocxError(msg);
+    } finally {
+      setDocxExporting(false);
+    }
+  };
+
   const handleNativePrint = () => {
     window.print();
   };
@@ -299,7 +325,7 @@ export default function App() {
     { id: 'studio', label: 'Soạn & Xem trước' },
     { id: 'templates', label: 'Mẫu bố cục quốc tế' },
     { id: 'audit', label: 'Kiểm tra quy tắc' },
-    { id: 'export', label: 'Xuất mã & PDF' },
+    { id: 'export', label: 'Xuất Word & PDF' },
   ];
 
   const isStudioTab = activeTab === 'studio';
@@ -340,7 +366,16 @@ export default function App() {
             })}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              disabled={docxExporting}
+              onClick={handleExportDocx}
+              className="px-3.5 py-2 text-xs font-medium text-white bg-[#0F766E] hover:bg-[#115E59] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Dàn trang & tải tệp Microsoft Word (.docx) chuẩn A4 Be Vietnam Pro"
+            >
+              {docxExporting ? 'Đang tạo Word...' : 'Xuất Word (.docx)'}
+            </button>
             <button
               type="button"
               disabled={pdfExporting}
@@ -352,20 +387,25 @@ export default function App() {
           </div>
         </header>
 
-        {pdfError && (
+        {(pdfError || docxError) && (
           <div className="bg-red-50 border-b border-red-200 px-6 py-2 text-xs text-red-800 flex items-center justify-between gap-4 shrink-0 no-print">
-            <span>Lỗi xuất PDF: {pdfError}</span>
+            <span>{docxError ? `Lỗi xuất Word (.docx): ${docxError}` : `Lỗi xuất PDF: ${pdfError}`}</span>
             <div className="flex items-center gap-3 shrink-0">
+              {pdfError && (
+                <button
+                  type="button"
+                  onClick={handleNativePrint}
+                  className="font-semibold underline cursor-pointer"
+                >
+                  Thử in trình duyệt
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleNativePrint}
-                className="font-semibold underline cursor-pointer"
-              >
-                Thử in trình duyệt
-              </button>
-              <button
-                type="button"
-                onClick={() => setPdfError(null)}
+                onClick={() => {
+                  setPdfError(null);
+                  setDocxError(null);
+                }}
                 className="text-red-600 hover:text-red-900 cursor-pointer"
               >
                 Đóng
@@ -646,12 +686,15 @@ export default function App() {
 
           {activeTab === 'export' && (
             <ExportStudio
+              manuscript={manuscript}
               parsed={parsed}
               config={config}
               onChangeFormat={(fmt) => setConfig((prev) => ({ ...prev, exportFormat: fmt }))}
               onPrintPdf={handlePrintPdf}
               onNativePrint={handleNativePrint}
+              onExportDocx={handleExportDocx}
               isExportingPdf={pdfExporting}
+              isExportingDocx={docxExporting}
               pdfProgressLabel={pdfProgressLabel}
             />
           )}

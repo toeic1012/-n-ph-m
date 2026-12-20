@@ -60,6 +60,7 @@ const PAPER_SIZES: PaperSize[] = ['A4', 'B5', 'A5'];
 const PRINT_MODES: PrintMode[] = ['In 2 mặt đóng gáy', 'Đọc PDF kỹ thuật số'];
 
 const EXPORT_FORMATS: ExportFormat[] = [
+  'Word (.docx)',
   'HTML+CSS in PDF',
   'LaTeX',
   'Markdown / Word & InDesign',

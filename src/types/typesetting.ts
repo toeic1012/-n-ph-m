@@ -10,7 +10,11 @@ export type TextAlignment = 'left' | 'center' | 'right' | 'justify';
 
 export type PageBreakMode = 'manual' | 'auto';
 
-export type ExportFormat = 'HTML+CSS in PDF' | 'LaTeX' | 'Markdown / Word & InDesign';
+export type ExportFormat =
+  | 'Word (.docx)'
+  | 'HTML+CSS in PDF'
+  | 'LaTeX'
+  | 'Markdown / Word & InDesign';
 
 export type FontStyleGroup = 'academic' | 'modern' | 'technical' | 'classic';
 
